@@ -15,15 +15,7 @@ const gitignorePath = path.join(PROJECT_ROOT, '.gitignore');
 const ig = ignore();
 
 // Add built‑in ignores
-ig.add([
-    'node_modules',
-    'dist',
-    'documentation',
-    'scripts',
-    '.git',
-    '.angular',
-    '.vscode',
-]);
+ig.add(['node_modules', 'dist', 'documentation', 'scripts', '.git', '.angular', '.vscode']);
 
 // Add .gitignore if present
 if (fs.existsSync(gitignorePath)) {

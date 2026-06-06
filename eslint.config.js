@@ -37,13 +37,7 @@ const tsConfigArgs = /** @type {any} */ ([
     },
     {
         files: ['**/*.html'],
-        extends: /** @type {any} */ ([
-            ...angular.configs.templateRecommended,
-            ...angular.configs.templateAccessibility,
-        ]),
-        rules: {
-            indent: ['error', 4],
-        },
+        extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     },
 ]);
 
