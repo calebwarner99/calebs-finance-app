@@ -2,21 +2,40 @@
 
 const fs = require('fs');
 const path = require('path');
+const ignore = require('ignore');
 
 // -------------------------------
-// Helpers
+// Setup
 // -------------------------------
 
 const PROJECT_ROOT = path.resolve(__dirname, '..');
+const gitignorePath = path.join(PROJECT_ROOT, '.gitignore');
 
-const normalizeInputPath = (p) => p.replace(/\\/g, '/'); // Windows → POSIX
+// Load .gitignore patterns
+const ig = ignore();
 
+// Add built‑in ignores
+ig.add([
+    'node_modules',
+    'dist',
+    'documentation',
+    'scripts',
+    '.git',
+    '.angular',
+    '.vscode',
+]);
+
+// Add .gitignore if present
+if (fs.existsSync(gitignorePath)) {
+    ig.add(fs.readFileSync(gitignorePath, 'utf8'));
+}
+
+const normalizeInputPath = (p) => p.replace(/\\/g, '/');
+
+// Detect binary files
 const isBinary = (filePath) => {
     const buf = fs.readFileSync(filePath);
-    for (let i = 0; i < buf.length; i++) {
-        if (buf[i] === 0) return true;
-    }
-    return false;
+    return buf.includes(0);
 };
 
 const readIfExists = (p) => {
@@ -27,45 +46,26 @@ const readIfExists = (p) => {
     }
 };
 
-// Determine if a name should be ignored
-let ignore = new Set([
-    'node_modules',
-    'dist',
-    'documentation',
-    'scripts',
-    '.git',
-    '.angular',
-    '.vscode',
-]);
+// Check ignore using full relative path
+const shouldIgnore = (absPath) => {
+    const rel = path.relative(PROJECT_ROOT, absPath).replace(/\\/g, '/');
+    return ig.ignores(rel);
+};
 
-const gitignorePath = path.join(PROJECT_ROOT, '.gitignore');
-if (fs.existsSync(gitignorePath)) {
-    const lines = fs
-        .readFileSync(gitignorePath, 'utf8')
-        .split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith('#'));
-
-    for (let l of lines) {
-        l = l.replace(/\/$/, '');
-        ignore.add(l);
-    }
-}
-
-const shouldIgnore = (name) => ignore.has(name) || name.startsWith('.');
-
+// -------------------------------
 // Directory listing
+// -------------------------------
+
 const listDir = (dir, base = dir) => {
-    const entries = fs
-        .readdirSync(dir, { withFileTypes: true })
-        .filter((e) => !shouldIgnore(e.name))
-        .sort((a, b) => a.name.localeCompare(b.name));
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
 
     let result = [];
 
     for (const e of entries) {
         const full = path.join(dir, e.name);
-        const rel = path.relative(base, full);
+        if (shouldIgnore(full)) continue;
+
+        const rel = path.relative(base, full).replace(/\\/g, '/');
 
         if (e.isDirectory()) {
             result.push(rel + '/');
@@ -74,15 +74,19 @@ const listDir = (dir, base = dir) => {
             result.push(rel);
         }
     }
-    return result;
+
+    return result.sort();
 };
 
+// -------------------------------
 // ASCII tree
+// -------------------------------
+
 const asciiTree = (root) => {
     const walk = (dir, prefix = '') => {
         const entries = fs
             .readdirSync(dir, { withFileTypes: true })
-            .filter((e) => !shouldIgnore(e.name))
+            .filter((e) => !shouldIgnore(path.join(dir, e.name)))
             .sort((a, b) => a.name.localeCompare(b.name));
 
         return entries
@@ -103,20 +107,26 @@ const asciiTree = (root) => {
     return walk(root);
 };
 
+// -------------------------------
 // Collect text files
+// -------------------------------
+
 const collectTextFiles = (dir) => {
     let files = [];
+
     const walk = (d) => {
         for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
-            if (shouldIgnore(entry.name)) continue;
-
             const full = path.join(d, entry.name);
-            if (entry.isDirectory()) walk(full);
-            else {
-                if (!isBinary(full)) files.push(full);
+            if (shouldIgnore(full)) continue;
+
+            if (entry.isDirectory()) {
+                walk(full);
+            } else if (!isBinary(full)) {
+                files.push(full);
             }
         }
     };
+
     walk(dir);
     return files.sort();
 };
@@ -126,11 +136,8 @@ const collectTextFiles = (dir) => {
 // -------------------------------
 
 const args = process.argv.slice(2);
-
-// Normalize Windows paths → POSIX
 const normalizedArgs = args.map(normalizeInputPath);
 
-// Resolve input paths relative to project root
 const resolvedPaths = normalizedArgs.map((p) =>
     path.relative(PROJECT_ROOT, path.resolve(PROJECT_ROOT, p)),
 );
@@ -171,15 +178,13 @@ for (const rel of resolvedPaths) {
     out += `=== FILES ===\n`;
 
     if (fs.statSync(abs).isFile()) {
-        // Single file
-        if (!isBinary(abs)) {
+        if (!isBinary(abs) && !shouldIgnore(abs)) {
             const relFile = path.relative(PROJECT_ROOT, abs);
             out += `=== file: ${relFile} ===\n`;
             out += fs.readFileSync(abs, 'utf8') + '\n';
             out += '======\n\n';
         }
     } else {
-        // Directory
         const files = collectTextFiles(abs);
         for (const f of files) {
             const relFile = path.relative(PROJECT_ROOT, f);
@@ -190,6 +195,5 @@ for (const rel of resolvedPaths) {
     }
 }
 
-// Write output
 fs.writeFileSync(path.join(PROJECT_ROOT, 'context-output.txt'), out, 'utf8');
 console.log('Context written to context-output.txt');
