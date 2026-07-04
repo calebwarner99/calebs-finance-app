@@ -1,0 +1,59 @@
+[
+  {
+    "id": "netWorth",
+    "component": "NetWorthComponent",
+    "title": "Net Worth",
+    "allowSkip": false,
+    "fields": [
+      {"key":"checking","label":"Checking","type":"number"},
+      {"key":"savings","label":"Savings","type":"number"},
+      {"key":"brokerage","label":"Brokerage","type":"number"},
+      {"key":"roth","label":"ROTH IRA","type":"number"},
+      {"key":"hsa","label":"HSA","type":"number"}
+    ],
+    "next": "liabilities"
+  },
+  {
+    "id": "liabilities",
+    "component": "LiabilitiesComponent",
+    "title": "Liabilities",
+    "allowSkip": false,
+    "fields": [
+      {"key":"creditCards","label":"Credit Card Balances","type":"number"},
+      {"key":"loans","label":"Other Loans","type":"number"}
+    ],
+    "next": "buckets"
+  },
+  {
+    "id": "buckets",
+    "component": "BudgetBucketComponent",
+    "title": "Budget Buckets",
+    "allowSkip": false,
+    "fields": [
+      {"key":"groceries","label":"Groceries","type":"number"},
+      {"key":"gas","label":"Gas","type":"number"},
+      {"key":"merchandise","label":"Merchandise","type":"number"},
+      {"key":"restaurants","label":"Restaurants","type":"number"}
+    ],
+    "next": "todo"
+  },
+  {
+    "id": "todo",
+    "component": "TodoComponent",
+    "title": "Checklist",
+    "allowSkip": true,
+    "fields": [
+      {"key":"bankStatements","label":"Include bank statements","type":"boolean"},
+      {"key":"creditCard","label":"Include credit card purchases","type":"boolean"}
+    ],
+    "next": "summary"
+  },
+  {
+    "id": "summary",
+    "component": "FinalSummaryComponent",
+    "title": "Summary",
+    "allowSkip": false,
+    "fields": [],
+    "next": null
+  }
+]
