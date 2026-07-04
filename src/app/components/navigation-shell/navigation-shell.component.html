@@ -1,0 +1,203 @@
+<section class="section">
+    <div class="container">
+        <h1 class="title">Minimal Budget Workflow</h1>
+
+        <nav class="level mb-4">
+            <div class="level-left">
+                <div class="level-item">
+                    <div class="field has-addons">
+                        <div class="control">
+                            <div class="select">
+                                <select
+                                    [ngModel]="activeReportId()"
+                                    (ngModelChange)="onSelectReport($event)"
+                                >
+                                    @for (report of reports(); track report.reportId) {
+                                        <option [value]="report.reportId">
+                                            {{ formatReportLabel(report) }}
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="control">
+                            <button
+                                type="button"
+                                class="button is-info"
+                                (click)="openCreateModal()"
+                            >
+                                New Report
+                            </button>
+                        </div>
+                        @if (activeReportId()) {
+                            <div class="control">
+                                <button
+                                    type="button"
+                                    class="button is-danger is-light"
+                                    (click)="confirmDelete()"
+                                >
+                                    Delete
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        @if (currentStep()) {
+            <div class="box">
+                <h2 class="title is-4">{{ currentStep()!.title }}</h2>
+                <ng-container #stepOutlet></ng-container>
+            </div>
+
+            <nav class="level mt-4">
+                <div class="level-left">
+                    <div class="level-item">
+                        <button
+                            type="button"
+                            class="button"
+                            [disabled]="!canGoPrev()"
+                            (click)="goPrev()"
+                        >
+                            Previous
+                        </button>
+                    </div>
+                    <div class="level-item">
+                        <button
+                            type="button"
+                            class="button is-primary"
+                            [disabled]="!canGoNext()"
+                            (click)="goNext()"
+                        >
+                            Next
+                        </button>
+                    </div>
+                </div>
+                <div class="level-right">
+                    <div class="level-item">
+                        <div class="select">
+                            <select
+                                [ngModel]="currentStep()!.id"
+                                (ngModelChange)="goToStep($event)"
+                            >
+                                @for (step of steps(); track step.id) {
+                                    <option [value]="step.id">
+                                        {{ completion()[step.id] ? '✓ ' : '' }}{{ step.title }}
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        } @else {
+            <div class="notification is-warning">
+                No workflow steps loaded.
+            </div>
+        }
+    </div>
+</section>
+
+@if (showCreateModal()) {
+    <div class="modal is-active">
+        <div class="modal-background" (click)="closeCreateModal()"></div>
+        <div class="modal-card">
+            <header class="modal-card-head">
+                <p class="modal-card-title">Create New Report</p>
+                <button
+                    type="button"
+                    class="delete"
+                    aria-label="close"
+                    (click)="closeCreateModal()"
+                ></button>
+            </header>
+            <section class="modal-card-body">
+                <div class="field">
+                    <label class="label">Start Month</label>
+                    <div class="control">
+                        <input
+                            class="input"
+                            type="month"
+                            [(ngModel)]="newReportStart"
+                            required
+                        />
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label">End Month</label>
+                    <div class="control">
+                        <input
+                            class="input"
+                            type="month"
+                            [(ngModel)]="newReportEnd"
+                            required
+                        />
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label">Name (optional)</label>
+                    <div class="control">
+                        <input
+                            class="input"
+                            type="text"
+                            [(ngModel)]="newReportName"
+                            placeholder="Auto-generated if blank"
+                        />
+                    </div>
+                </div>
+                @if (createError()) {
+                    <p class="help is-danger">{{ createError() }}</p>
+                }
+            </section>
+            <footer class="modal-card-foot">
+                <button
+                    type="button"
+                    class="button is-primary"
+                    (click)="createReport()"
+                >
+                    Create
+                </button>
+                <button
+                    type="button"
+                    class="button"
+                    (click)="closeCreateModal()"
+                >
+                    Cancel
+                </button>
+            </footer>
+        </div>
+    </div>
+}
+
+@if (showDeleteConfirm()) {
+    <div class="modal is-active">
+        <div class="modal-background" (click)="cancelDelete()"></div>
+        <div class="modal-card">
+            <header class="modal-card-head">
+                <p class="modal-card-title">Delete Report</p>
+                <button
+                    type="button"
+                    class="delete"
+                    aria-label="close"
+                    (click)="cancelDelete()"
+                ></button>
+            </header>
+            <section class="modal-card-body">
+                Are you sure you want to delete this report? This cannot be undone.
+            </section>
+            <footer class="modal-card-foot">
+                <button
+                    type="button"
+                    class="button is-danger"
+                    (click)="deleteReport()"
+                >
+                    Delete
+                </button>
+                <button type="button" class="button" (click)="cancelDelete()">
+                    Cancel
+                </button>
+            </footer>
+        </div>
+    </div>
+}

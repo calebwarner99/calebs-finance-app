@@ -1,0 +1,51 @@
+<div class="content">
+    <p class="subtitle">Enter actual spending for each bucket.</p>
+
+    @for (bucket of bucketViews(); track bucket.key) {
+        <div class="field">
+            <label class="label">{{ bucket.label }}</label>
+            <div class="control">
+                <input
+                    class="input"
+                    type="number"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    min="0"
+                    step="1"
+                    appNumericInput
+                    [value]="bucket.actualSpent"
+                    (valueChange)="onSpentChange(bucket.key, $event)"
+                />
+            </div>
+            <p
+                class="help"
+                [class.has-text-success]="bucket.withinBudget"
+                [class.has-text-danger]="!bucket.withinBudget"
+            >
+                Budget: {{ formatCurrency(bucket.scaledTarget) }}
+                ({{ months() }} month{{ months() === 1 ? '' : 's' }})
+                —
+                {{ bucket.withinBudget ? 'Within budget' : 'Over budget' }}
+            </p>
+            @if (isNotesVisible(bucket.key, bucket.notes)) {
+                <div class="control mt-2">
+                    <textarea
+                        class="textarea is-small"
+                        rows="2"
+                        placeholder="Notes (optional)"
+                        [ngModel]="bucket.notes"
+                        (ngModelChange)="onNotesChange(bucket.key, $event)"
+                    ></textarea>
+                </div>
+            } @else {
+                <button
+                    type="button"
+                    class="button is-small is-text mt-1"
+                    (click)="showNotesField(bucket.key)"
+                >
+                    Add notes
+                </button>
+            }
+        </div>
+    }
+</div>

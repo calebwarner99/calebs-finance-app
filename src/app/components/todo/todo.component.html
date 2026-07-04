@@ -1,0 +1,14 @@
+<div class="content">
+    <p class="subtitle">Complete the checklist before finishing.</p>
+
+    @for (field of step().fields; track field.key) {
+        <label class="checkbox block mb-3">
+            <input
+                type="checkbox"
+                [ngModel]="isChecked(field.key)"
+                (ngModelChange)="onToggle(field.key, $event)"
+            />
+            {{ field.label }}
+        </label>
+    }
+</div>

@@ -1,4 +1,35 @@
 {
-  "reports": [],
-  "activeReportId": null
+  "reports": [
+    {
+      "reportId": "seed-2026-q2",
+      "name": "Report 2026-04 to 2026-06",
+      "startMonth": "2026-04",
+      "endMonth": "2026-06",
+      "createdAt": "2026-07-03T00:00:00Z",
+      "modifiedAt": "2026-07-03T00:00:00Z",
+      "accounts": {
+        "checking": {"value": 0, "notes": ""},
+        "savings": {"value": 0, "notes": ""},
+        "brokerage": {"value": 0, "notes": ""},
+        "roth": {"value": 0, "notes": ""},
+        "hsa": {"value": 0, "notes": ""}
+      },
+      "liabilities": {
+        "creditCards": {"value": 0, "notes": ""},
+        "loans": {"value": 0, "notes": ""}
+      },
+      "buckets": {
+        "groceries": {"budgetTarget": 400, "actualSpent": 0, "notes": ""},
+        "gas": {"budgetTarget": 150, "actualSpent": 0, "notes": ""},
+        "merchandise": {"budgetTarget": 200, "actualSpent": 0, "notes": ""},
+        "restaurants": {"budgetTarget": 250, "actualSpent": 0, "notes": ""}
+      },
+      "checklist": {
+        "bankStatements": false,
+        "creditCard": false
+      },
+      "notes": ""
+    }
+  ],
+  "activeReportId": "seed-2026-q2"
 }
