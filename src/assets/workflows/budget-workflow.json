@@ -1,8 +1,8 @@
 [
   {
-    "id": "netWorth",
-    "component": "NetWorthComponent",
-    "title": "Net Worth",
+    "id": "assets",
+    "component": "AssetsComponent",
+    "title": "Assets",
     "allowSkip": false,
     "fields": [
       {"key":"checking","label":"Checking","type":"number"},
@@ -22,7 +22,15 @@
       {"key":"creditCards","label":"Credit Card Balances","type":"number"},
       {"key":"loans","label":"Other Loans","type":"number"}
     ],
-    "next": "buckets"
+    "next": "netWorth"
+  },
+  {
+    "id": "netWorth",
+    "component": "NetWorthComponent",
+    "title": "Net Worth",
+    "allowSkip": false,
+    "fields": [],
+    "next": "summary"
   },
   {
     "id": "buckets",

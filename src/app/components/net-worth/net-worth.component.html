@@ -1,45 +1,5 @@
 <div class="content">
-    <p class="subtitle">Enter your account balances.</p>
-
-    @for (field of step().fields; track field.key) {
-        <div class="field">
-            <label class="label">{{ field.label }}</label>
-            <div class="control">
-                <input
-                    class="input"
-                    type="number"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    min="0"
-                    step="1"
-                    appNumericInput
-                    [value]="getValue(field.key)"
-                    (valueChange)="onValueChange(field.key, $event)"
-                />
-            </div>
-            @if (isNotesVisible(field.key)) {
-                <div class="control mt-2">
-                    <textarea
-                        class="textarea is-small"
-                        rows="2"
-                        placeholder="Notes (optional)"
-                        [ngModel]="getNotes(field.key)"
-                        (ngModelChange)="onNotesChange(field.key, $event)"
-                    ></textarea>
-                </div>
-            } @else {
-                <button
-                    type="button"
-                    class="button is-small is-text mt-1"
-                    (click)="toggleNotes(field.key)"
-                >
-                    Add notes
-                </button>
-            }
-        </div>
-    }
-
-    <div class="box has-background-light mt-4">
+    <div class="box mt-4">
         <p class="heading">Net Worth</p>
         <p class="title is-4">{{ formatCurrency(netWorth()) }}</p>
         <p class="help">Accounts minus liabilities</p>
