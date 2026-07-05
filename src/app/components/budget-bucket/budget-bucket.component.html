@@ -23,29 +23,9 @@
                 [class.has-text-danger]="!bucket.withinBudget"
             >
                 Budget: {{ formatCurrency(bucket.scaledTarget) }}
-                ({{ months() }} month{{ months() === 1 ? '' : 's' }})
                 —
                 {{ bucket.withinBudget ? 'Within budget' : 'Over budget' }}
             </p>
-            @if (isNotesVisible(bucket.key, bucket.notes)) {
-                <div class="control mt-2">
-                    <textarea
-                        class="textarea is-small"
-                        rows="2"
-                        placeholder="Notes (optional)"
-                        [ngModel]="bucket.notes"
-                        (ngModelChange)="onNotesChange(bucket.key, $event)"
-                    ></textarea>
-                </div>
-            } @else {
-                <button
-                    type="button"
-                    class="button is-small is-text mt-1"
-                    (click)="showNotesField(bucket.key)"
-                >
-                    Add notes
-                </button>
-            }
         </div>
     }
 </div>

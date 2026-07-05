@@ -17,25 +17,6 @@
                     (valueChange)="onValueChange(field.key, $event)"
                 />
             </div>
-            @if (isNotesVisible(field.key)) {
-                <div class="control mt-2">
-                    <textarea
-                        class="textarea is-small"
-                        rows="2"
-                        placeholder="Notes (optional)"
-                        [ngModel]="getNotes(field.key)"
-                        (ngModelChange)="onNotesChange(field.key, $event)"
-                    ></textarea>
-                </div>
-            } @else {
-                <button
-                    type="button"
-                    class="button is-small is-text mt-1"
-                    (click)="showNotesField(field.key)"
-                >
-                    Add notes
-                </button>
-            }
         </div>
     }
 </div>

@@ -30,7 +30,7 @@
     "title": "Net Worth",
     "allowSkip": false,
     "fields": [],
-    "next": "summary"
+    "next": "buckets"
   },
   {
     "id": "buckets",

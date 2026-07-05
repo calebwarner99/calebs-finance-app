@@ -34,30 +34,12 @@ export class AssetsComponent {
 
     private readonly dataService = inject(DataService);
 
-    private readonly expandedNotes = signal<Record<string, boolean>>({});
-
     getValue(key: string): number {
         return this.reportSignal()()?.accounts[key]?.value ?? 0;
     }
 
-    getNotes(key: string): string {
-        return this.reportSignal()()?.accounts[key]?.notes ?? '';
-    }
-
-    isNotesVisible(key: string): boolean {
-        return this.expandedNotes()[key] || !!this.getNotes(key);
-    }
-
-    toggleNotes(key: string): void {
-        this.expandedNotes.update((map) => ({ ...map, [key]: true }));
-    }
-
     onValueChange(key: string, value: number): void {
         this.persistAccount(key, { value: ceilNonNegative(value) });
-    }
-
-    onNotesChange(key: string, notes: string): void {
-        this.persistAccount(key, { notes });
     }
 
     private persistAccount(key: string, patch: Partial<NumericEntry>): void {
@@ -66,7 +48,7 @@ export class AssetsComponent {
 
         const accounts = {
             ...report.accounts,
-            [key]: { ...report.accounts[key], value: 0, notes: '', ...patch },
+            [key]: { ...report.accounts[key], value: 0, ...patch },
         };
 
         this.dataService.updateActiveReport({ accounts });

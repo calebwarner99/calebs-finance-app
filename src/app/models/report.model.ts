@@ -1,12 +1,10 @@
 export interface NumericEntry {
     value: number;
-    notes: string;
 }
 
 export interface BucketEntry {
     budgetTarget: number;
     actualSpent: number;
-    notes: string;
 }
 
 export interface Report {

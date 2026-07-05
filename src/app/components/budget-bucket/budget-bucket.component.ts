@@ -1,15 +1,11 @@
-import { Component, Signal, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BudgetTargets } from '../../models/budget.model';
 import { BucketEntry, Report } from '../../models/report.model';
 import { Step } from '../../models/workflow.model';
 import { DataService } from '../../core/data/data.service';
+import { BudgetTargets } from '../../models/budget.model';
 import { NumericInputDirective } from '../../shared/directives/numeric-input.directive';
-import {
-    ceilNonNegative,
-    formatCurrency,
-    monthCount,
-} from '../../shared/utils/finance.utils';
+import { ceilNonNegative, formatCurrency, monthCount } from '../../shared/utils/finance.utils';
 
 interface BucketView {
     key: string;
@@ -17,7 +13,6 @@ interface BucketView {
     actualSpent: number;
     scaledTarget: number;
     withinBudget: boolean;
-    notes: string;
 }
 
 @Component({
@@ -36,8 +31,6 @@ export class BudgetBucketComponent {
 
     private readonly dataService = inject(DataService);
 
-    private readonly expandedNotes = signal<Record<string, boolean>>({});
-
     readonly months = computed(() => {
         const report = this.reportSignal()();
         if (!report) {
@@ -53,7 +46,6 @@ export class BudgetBucketComponent {
             return [];
         }
 
-        const monthMultiplier = this.months();
         return this.step().fields.map((field) => {
             const entry = report.buckets[field.key];
             const monthlyTarget =
@@ -61,7 +53,7 @@ export class BudgetBucketComponent {
                 targets?.buckets[field.key]?.monthlyTarget ??
                 0;
             const actualSpent = entry?.actualSpent ?? 0;
-            const scaledTarget = monthlyTarget * monthMultiplier;
+            const scaledTarget = monthlyTarget;
 
             return {
                 key: field.key,
@@ -69,27 +61,15 @@ export class BudgetBucketComponent {
                 actualSpent,
                 scaledTarget,
                 withinBudget: actualSpent <= scaledTarget,
-                notes: entry?.notes ?? '',
             };
         });
     });
+    
 
     protected readonly formatCurrency = formatCurrency;
 
-    isNotesVisible(key: string, notes: string): boolean {
-        return this.expandedNotes()[key] || !!notes;
-    }
-
-    showNotesField(key: string): void {
-        this.expandedNotes.update((map) => ({ ...map, [key]: true }));
-    }
-
     onSpentChange(key: string, value: number): void {
         this.persistBucket(key, { actualSpent: ceilNonNegative(value) });
-    }
-
-    onNotesChange(key: string, notes: string): void {
-        this.persistBucket(key, { notes });
     }
 
     private persistBucket(key: string, patch: Partial<BucketEntry>): void {
@@ -104,7 +84,6 @@ export class BudgetBucketComponent {
                 this.dataService.getBudgetTargetsSignal()()?.buckets[key]?.monthlyTarget ??
                 0,
             actualSpent: 0,
-            notes: '',
         };
 
         const buckets = {

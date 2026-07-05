@@ -183,7 +183,6 @@ export class DataService {
                 buckets[key] = {
                     budgetTarget: bucket.monthlyTarget,
                     actualSpent: 0,
-                    notes: '',
                 };
             }
         }
@@ -196,15 +195,15 @@ export class DataService {
             createdAt: now,
             modifiedAt: now,
             accounts: {
-                checking: { value: 0, notes: '' },
-                savings: { value: 0, notes: '' },
-                brokerage: { value: 0, notes: '' },
-                roth: { value: 0, notes: '' },
-                hsa: { value: 0, notes: '' },
+                checking: { value: 0 },
+                savings: { value: 0 },
+                brokerage: { value: 0 },
+                roth: { value: 0 },
+                hsa: { value: 0 },
             },
             liabilities: {
-                creditCards: { value: 0, notes: '' },
-                loans: { value: 0, notes: '' },
+                creditCards: { value: 0 },
+                loans: { value: 0 },
             },
             buckets,
             checklist: {

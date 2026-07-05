@@ -21,30 +21,12 @@ export class LiabilitiesComponent {
 
     private readonly dataService = inject(DataService);
 
-    private readonly expandedNotes = signal<Record<string, boolean>>({});
-
-    isNotesVisible(key: string): boolean {
-        return this.expandedNotes()[key] || !!this.getNotes(key);
-    }
-
-    showNotesField(key: string): void {
-        this.expandedNotes.update((map) => ({ ...map, [key]: true }));
-    }
-
     getValue(key: string): number {
         return this.reportSignal()()?.liabilities[key]?.value ?? 0;
     }
 
-    getNotes(key: string): string {
-        return this.reportSignal()()?.liabilities[key]?.notes ?? '';
-    }
-
     onValueChange(key: string, value: number): void {
         this.persist(key, { value: ceilNonNegative(value) });
-    }
-
-    onNotesChange(key: string, notes: string): void {
-        this.persist(key, { notes });
     }
 
     private persist(key: string, patch: Partial<NumericEntry>): void {
@@ -54,7 +36,7 @@ export class LiabilitiesComponent {
         }
         const liabilities = {
             ...report.liabilities,
-            [key]: { ...report.liabilities[key], value: 0, notes: '', ...patch },
+            [key]: { ...report.liabilities[key], value: 0, ...patch },
         };
         this.dataService.updateActiveReport({ liabilities });
         this.update.emit({ liabilities });
