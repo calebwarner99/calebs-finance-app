@@ -7,12 +7,12 @@ import { TodoComponent } from '../../components/todo/todo.component';
 import { TotalsComponent } from '../../components/totals/totals.component';
 
 export const COMPONENT_REGISTRY: Record<string, Type<unknown>> = {
-    NetWorthComponent,
-    LiabilitiesComponent,
-    BudgetBucketComponent,
-    TodoComponent,
-    TotalsComponent,
-    FinalSummaryComponent,
+    "NetWorthComponent": NetWorthComponent,
+    "LiabilitiesComponent": LiabilitiesComponent,
+    "BudgetBucketComponent": BudgetBucketComponent,
+    "TodoComponent": TodoComponent,
+    "TotalsComponent": TotalsComponent,
+    "FinalSummaryComponent": FinalSummaryComponent,
 };
 
 export type WorkflowStepComponentKey = keyof typeof COMPONENT_REGISTRY;

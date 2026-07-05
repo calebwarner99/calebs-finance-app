@@ -7,7 +7,6 @@ import {
     ViewChild,
     ViewContainerRef,
     computed,
-    effect,
     inject,
     signal,
 } from '@angular/core';
@@ -32,6 +31,7 @@ export class NavigationShellComponent implements AfterViewInit, OnDestroy {
     private readonly workflowService = inject(WorkflowService);
 
     private componentRef: ComponentRef<unknown> | null = null;
+    private stepChangeUnsub?: () => void;
 
     readonly steps = this.workflowService.getStepsSignal();
     readonly currentStep = this.workflowService.getCurrentStepSignal();
@@ -63,12 +63,14 @@ export class NavigationShellComponent implements AfterViewInit, OnDestroy {
     readonly canGoNext = computed(() => !!this.currentStep()?.next);
 
     ngAfterViewInit(): void {
-        effect(() => {
-            this.loadStepComponent(this.currentStep());
+        this.loadStepComponent(this.currentStep());
+        this.stepChangeUnsub = this.workflowService.onStepChange((step) => {
+            this.loadStepComponent(step);
         });
     }
 
     ngOnDestroy(): void {
+        this.stepChangeUnsub?.();
         this.destroyComponentRef();
     }
 
@@ -145,7 +147,7 @@ export class NavigationShellComponent implements AfterViewInit, OnDestroy {
 
     private loadStepComponent(step: Step | null): void {
         this.destroyComponentRef();
-        if (!step) {
+        if (!step || !this.stepOutlet) {
             return;
         }
 
@@ -183,6 +185,9 @@ export class NavigationShellComponent implements AfterViewInit, OnDestroy {
                 this.workflowService.goToNext();
             });
         }
+
+        // Ensure inputs are applied and component renders
+        this.componentRef.changeDetectorRef.detectChanges();
     }
 
     private destroyComponentRef(): void {

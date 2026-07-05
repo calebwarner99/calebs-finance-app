@@ -17,11 +17,12 @@ import {
     computeNetWorth,
     formatCurrency,
 } from '../../shared/utils/finance.utils';
+import { CommonModule } from '@angular/common';
 
 @Component({
     selector: 'app-net-worth',
     standalone: true,
-    imports: [FormsModule, NumericInputDirective],
+    imports: [CommonModule, FormsModule, NumericInputDirective],
     templateUrl: './net-worth.component.html',
 })
 export class NetWorthComponent {

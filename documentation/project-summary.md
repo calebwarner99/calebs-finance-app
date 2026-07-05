@@ -2,6 +2,6 @@
 This is an Angular application. All responses related to this project must be **short, direct, and concise**.
 </context>
 
-<output-format>
-When suggesting or applying code changes, always provide a **full copy‑pasteable replacement** for the affected file or block. Do not provide partial diffs or snippets unless explicitly requested.
-</output-format>
+<project-summary>
+A minimal Angular 21 budgeting workflow app with dynamic steps, localStorage persistence, report creation, bucket comparisons, and signals‑based state.
+</project-summary>
