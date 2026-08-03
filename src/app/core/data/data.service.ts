@@ -1,14 +1,18 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { BudgetTargets } from '../../models/budget.model';
-import { BudgetAppState, Report, SeedData } from '../../models/report.model';
+import {
+    BudgetAppState,
+    BudgetTemplate,
+    Report,
+    SeedData,
+} from '../../models/report.model';
+import { Step } from '../../models/workflow.model';
 import { generateReportName } from '../../shared/utils/finance.utils';
 
 const STORAGE_KEY = 'budgetApp';
-const AUTOSAVE_DEBOUNCE_MS = 500;
-const SEED_URL = '/assets/data/budget-data.json';
-const BUDGET_TARGETS_URL = '/assets/data/budget.json';
+const LOCAL_STORAGE_DEBOUNCE_MS = 100;
+const BACKEND_DEBOUNCE_MS = 500;
 
 @Injectable({ providedIn: 'root' })
 export class DataService {
@@ -16,10 +20,10 @@ export class DataService {
 
     private readonly reportsSignal = signal<Report[]>([]);
     private readonly activeReportIdSignal = signal<string | null>(null);
-    private readonly workflowConfigSignal = signal<unknown>(null);
-    private readonly budgetTargetsSignal = signal<BudgetTargets | null>(null);
+    private readonly workflowConfigSignal = signal<Step[] | null>(null);
 
-    private saveTimer: ReturnType<typeof setTimeout> | null = null;
+    private localSaveTimer: ReturnType<typeof setTimeout> | null = null;
+    private backendSaveTimer: ReturnType<typeof setTimeout> | null = null;
     private initialized = false;
 
     readonly activeReportSignal: Signal<Report | null> = computed(() => {
@@ -41,22 +45,21 @@ export class DataService {
         return this.activeReportSignal;
     }
 
-    getBudgetTargetsSignal(): Signal<BudgetTargets | null> {
-        return this.budgetTargetsSignal;
+    getWorkflowConfigSignal(): Signal<Step[] | null> {
+        return this.workflowConfigSignal.asReadonly();
     }
 
     async loadSeedData(): Promise<void> {
-        this.budgetTargetsSignal.set(await firstValueFrom(this.http.get<BudgetTargets>(BUDGET_TARGETS_URL)));
-
         const stored = this.readFromStorage();
         if (stored && stored.reports.length > 0) {
             this.applyState(stored);
             this.initialized = true;
+            this.scheduleBackendSave();
             return;
         }
 
-        const seed = await firstValueFrom(this.http.get<SeedData>(SEED_URL));
-        const reports = seed.reports.length > 0 ? seed.reports : [];
+        const seed = await firstValueFrom(this.http.get<SeedData>('/api/budget-data'));
+        let reports = (seed.reports ?? []).map((r) => this.normalizeReport(r));
         let activeReportId = seed.activeReportId;
 
         if (reports.length === 0) {
@@ -67,7 +70,7 @@ export class DataService {
                 endMonth: month,
                 name: generateReportName(month, month),
             });
-            reports.push(defaultReport);
+            reports = [defaultReport];
             activeReportId = defaultReport.reportId;
         } else if (!activeReportId) {
             activeReportId = reports[0].reportId;
@@ -75,11 +78,12 @@ export class DataService {
 
         this.reportsSignal.set(reports);
         this.activeReportIdSignal.set(activeReportId);
-        this.persistNow();
+        this.persistLocalStorage();
+        this.scheduleBackendSave();
         this.initialized = true;
     }
 
-    setWorkflowConfig(config: unknown): void {
+    setWorkflowConfig(config: Step[]): void {
         this.workflowConfigSignal.set(config);
         if (this.initialized) {
             this.scheduleSave();
@@ -126,6 +130,18 @@ export class DataService {
         this.updateReport(active.reportId, patch);
     }
 
+    updateActiveReportCompletions(stepId: string, completed: boolean): void {
+        const active = this.activeReportSignal();
+        if (!active) {
+            return;
+        }
+        const completions = {
+            ...active['workflow-completions'],
+            [stepId]: completed,
+        };
+        this.updateReport(active.reportId, { 'workflow-completions': completions });
+    }
+
     deleteReport(reportId: string): void {
         const remaining = this.reportsSignal().filter((r) => r.reportId !== reportId);
         this.reportsSignal.set(remaining);
@@ -138,11 +154,16 @@ export class DataService {
     }
 
     saveNow(): void {
-        if (this.saveTimer) {
-            clearTimeout(this.saveTimer);
-            this.saveTimer = null;
+        if (this.localSaveTimer) {
+            clearTimeout(this.localSaveTimer);
+            this.localSaveTimer = null;
         }
-        this.persistNow();
+        if (this.backendSaveTimer) {
+            clearTimeout(this.backendSaveTimer);
+            this.backendSaveTimer = null;
+        }
+        this.persistLocalStorage();
+        void this.persistBackend();
     }
 
     exportReports(): string {
@@ -161,9 +182,9 @@ export class DataService {
         if (!Array.isArray(parsed.reports)) {
             throw new Error('Invalid import: reports array required');
         }
-        this.reportsSignal.set(parsed.reports);
+        this.reportsSignal.set(parsed.reports.map((r) => this.normalizeReport(r)));
         this.activeReportIdSignal.set(parsed.activeReportId ?? parsed.reports[0]?.reportId ?? null);
-        this.persistNow();
+        this.scheduleSave();
     }
 
     private async buildNewReport(params: {
@@ -171,20 +192,46 @@ export class DataService {
         endMonth: string;
         name?: string;
     }): Promise<Report> {
-        const targets = this.budgetTargetsSignal();
+        const template = await firstValueFrom(
+            this.http.get<BudgetTemplate>('/api/budget-template'),
+        );
+        const steps = await this.getWorkflowSteps();
         const now = new Date().toISOString();
         const name =
             params.name?.trim() ||
             generateReportName(params.startMonth, params.endMonth);
 
+        const accounts: Report['accounts'] = {};
+        for (const [key, entry] of Object.entries(template.accounts)) {
+            accounts[key] = {
+                value: 0,
+                label: entry.label,
+                type: 'number',
+            };
+        }
+
+        const liabilities: Report['liabilities'] = {};
+        for (const [key, entry] of Object.entries(template.liabilities)) {
+            liabilities[key] = {
+                value: 0,
+                label: entry.label,
+                type: 'number',
+            };
+        }
+
         const buckets: Report['buckets'] = {};
-        if (targets) {
-            for (const [key, bucket] of Object.entries(targets.buckets)) {
-                buckets[key] = {
-                    budgetTarget: bucket.monthlyTarget,
-                    actualSpent: 0,
-                };
-            }
+        for (const [key, entry] of Object.entries(template.buckets)) {
+            buckets[key] = {
+                budgetTarget: entry.monthlyTarget,
+                actualSpent: 0,
+                label: entry.label,
+                type: 'number',
+            };
+        }
+
+        const workflowCompletions: Record<string, boolean> = {};
+        for (const step of steps) {
+            workflowCompletions[step.id] = false;
         }
 
         return {
@@ -194,24 +241,72 @@ export class DataService {
             endMonth: params.endMonth,
             createdAt: now,
             modifiedAt: now,
-            accounts: {
-                checking: { value: 0 },
-                savings: { value: 0 },
-                brokerage: { value: 0 },
-                roth: { value: 0 },
-                hsa: { value: 0 },
-            },
-            liabilities: {
-                creditCards: { value: 0 },
-                loans: { value: 0 },
-            },
+            accounts,
+            liabilities,
             buckets,
-            checklist: {
-                bankStatements: false,
-                creditCard: false,
-            },
+            'workflow-completions': workflowCompletions,
             notes: '',
         };
+    }
+
+    private async getWorkflowSteps(): Promise<Step[]> {
+        const config = this.workflowConfigSignal();
+        if (config && config.length > 0) {
+            return config;
+        }
+        return firstValueFrom(this.http.get<Step[]>('/api/budget-workflow'));
+    }
+
+    private normalizeReport(report: Report & { checklist?: Record<string, boolean> }): Report {
+        const normalized = { ...report };
+
+        if (!normalized['workflow-completions']) {
+            const completions: Record<string, boolean> = {};
+            if (report.checklist) {
+                for (const [key, value] of Object.entries(report.checklist)) {
+                    completions[key] = value;
+                }
+            }
+            normalized['workflow-completions'] = completions;
+        }
+
+        delete (normalized as { checklist?: Record<string, boolean> }).checklist;
+
+        for (const [key, entry] of Object.entries(normalized.accounts ?? {})) {
+            if (!entry.label) {
+                normalized.accounts[key] = {
+                    ...entry,
+                    label: key,
+                    type: 'number',
+                };
+            }
+        }
+
+        for (const [key, entry] of Object.entries(normalized.liabilities ?? {})) {
+            if (!entry.label) {
+                normalized.liabilities[key] = {
+                    ...entry,
+                    label: key,
+                    type: 'number',
+                };
+            }
+        }
+
+        for (const [key, entry] of Object.entries(normalized.buckets ?? {})) {
+            if (!entry.label) {
+                normalized.buckets[key] = {
+                    ...entry,
+                    label: key,
+                    type: 'number',
+                };
+            }
+        }
+
+        if (normalized.notes === undefined) {
+            normalized.notes = '';
+        }
+
+        return normalized;
     }
 
     private readFromStorage(): BudgetAppState | null {
@@ -220,29 +315,48 @@ export class DataService {
             if (!raw) {
                 return null;
             }
-            return JSON.parse(raw) as BudgetAppState;
+            const state = JSON.parse(raw) as BudgetAppState;
+            return {
+                ...state,
+                reports: (state.reports ?? []).map((r) => this.normalizeReport(r)),
+            };
         } catch {
             return null;
         }
     }
 
     private applyState(state: BudgetAppState): void {
-        this.workflowConfigSignal.set(state.workflowConfig ?? null);
+        this.workflowConfigSignal.set((state.workflowConfig as Step[]) ?? null);
         this.reportsSignal.set(state.reports ?? []);
         this.activeReportIdSignal.set(state.activeReportId ?? null);
     }
 
     private scheduleSave(): void {
-        if (this.saveTimer) {
-            clearTimeout(this.saveTimer);
-        }
-        this.saveTimer = setTimeout(() => {
-            this.persistNow();
-            this.saveTimer = null;
-        }, AUTOSAVE_DEBOUNCE_MS);
+        this.scheduleLocalStorageSave();
+        this.scheduleBackendSave();
     }
 
-    private persistNow(): void {
+    private scheduleLocalStorageSave(): void {
+        if (this.localSaveTimer) {
+            clearTimeout(this.localSaveTimer);
+        }
+        this.localSaveTimer = setTimeout(() => {
+            this.persistLocalStorage();
+            this.localSaveTimer = null;
+        }, LOCAL_STORAGE_DEBOUNCE_MS);
+    }
+
+    private scheduleBackendSave(): void {
+        if (this.backendSaveTimer) {
+            clearTimeout(this.backendSaveTimer);
+        }
+        this.backendSaveTimer = setTimeout(() => {
+            void this.persistBackend();
+            this.backendSaveTimer = null;
+        }, BACKEND_DEBOUNCE_MS);
+    }
+
+    private persistLocalStorage(): void {
         const state: BudgetAppState = {
             workflowConfig: this.workflowConfigSignal(),
             reports: this.reportsSignal(),
@@ -250,5 +364,17 @@ export class DataService {
             lastSavedAt: new Date().toISOString(),
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    private async persistBackend(): Promise<void> {
+        const payload: SeedData = {
+            reports: this.reportsSignal(),
+            activeReportId: this.activeReportIdSignal(),
+        };
+        try {
+            await firstValueFrom(this.http.post('/api/budget-data', payload));
+        } catch (err) {
+            console.error('Failed to persist budget data to backend:', err);
+        }
     }
 }

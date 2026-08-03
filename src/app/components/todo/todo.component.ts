@@ -20,7 +20,8 @@ export class TodoComponent {
     private readonly dataService = inject(DataService);
 
     isChecked(key: string): boolean {
-        return this.reportSignal()()?.checklist[key] ?? false;
+        const report = this.reportSignal()();
+        return report?.['workflow-completions']?.[key] ?? false;
     }
 
     onToggle(key: string, checked: boolean): void {
@@ -28,8 +29,11 @@ export class TodoComponent {
         if (!report) {
             return;
         }
-        const checklist = { ...report.checklist, [key]: checked };
-        this.dataService.updateActiveReport({ checklist });
-        this.update.emit({ checklist });
+        const completions = {
+            ...report['workflow-completions'],
+            [key]: checked,
+        };
+        this.dataService.updateActiveReport({ 'workflow-completions': completions });
+        this.update.emit({ 'workflow-completions': completions });
     }
 }

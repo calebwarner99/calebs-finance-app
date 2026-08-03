@@ -3,9 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { BucketEntry, Report } from '../../models/report.model';
 import { Step } from '../../models/workflow.model';
 import { DataService } from '../../core/data/data.service';
-import { BudgetTargets } from '../../models/budget.model';
 import { NumericInputDirective } from '../../shared/directives/numeric-input.directive';
-import { ceilNonNegative, formatCurrency, monthCount } from '../../shared/utils/finance.utils';
+import { ceilNonNegative, formatCurrency } from '../../shared/utils/finance.utils';
 
 interface BucketView {
     key: string;
@@ -24,47 +23,26 @@ interface BucketView {
 export class BudgetBucketComponent {
     readonly step = input.required<Step>();
     readonly reportSignal = input.required<Signal<Report | null>>();
-    readonly budgetTargets = input<BudgetTargets | null>(null);
 
     readonly complete = output<void>();
     readonly update = output<Partial<Report>>();
 
     private readonly dataService = inject(DataService);
 
-    readonly months = computed(() => {
-        const report = this.reportSignal()();
-        if (!report) {
-            return 1;
-        }
-        return monthCount(report.startMonth, report.endMonth);
-    });
-
     readonly bucketViews = computed((): BucketView[] => {
         const report = this.reportSignal()();
-        const targets = this.budgetTargets() ?? this.dataService.getBudgetTargetsSignal()();
         if (!report) {
             return [];
         }
 
-        return this.step().fields.map((field) => {
-            const entry = report.buckets[field.key];
-            const monthlyTarget =
-                entry?.budgetTarget ??
-                targets?.buckets[field.key]?.monthlyTarget ??
-                0;
-            const actualSpent = entry?.actualSpent ?? 0;
-            const scaledTarget = monthlyTarget;
-
-            return {
-                key: field.key,
-                label: field.label,
-                actualSpent,
-                scaledTarget,
-                withinBudget: actualSpent <= scaledTarget,
-            };
-        });
+        return Object.entries(report.buckets).map(([key, entry]) => ({
+            key,
+            label: entry.label,
+            actualSpent: entry.actualSpent,
+            scaledTarget: entry.budgetTarget,
+            withinBudget: entry.actualSpent <= entry.budgetTarget,
+        }));
     });
-    
 
     protected readonly formatCurrency = formatCurrency;
 
@@ -79,11 +57,10 @@ export class BudgetBucketComponent {
         }
 
         const existing = report.buckets[key] ?? {
-            budgetTarget:
-                this.budgetTargets()?.buckets[key]?.monthlyTarget ??
-                this.dataService.getBudgetTargetsSignal()()?.buckets[key]?.monthlyTarget ??
-                0,
+            budgetTarget: 0,
             actualSpent: 0,
+            label: key,
+            type: 'number' as const,
         };
 
         const buckets = {

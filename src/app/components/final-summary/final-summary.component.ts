@@ -23,6 +23,11 @@ interface SummaryBucket {
     withinBudget: boolean;
 }
 
+interface ChecklistItem {
+    label: string;
+    checked: boolean;
+}
+
 @Component({
     selector: 'app-final-summary',
     standalone: true,
@@ -49,32 +54,48 @@ export class FinalSummaryComponent {
             return [];
         }
         const months = monthCount(report.startMonth, report.endMonth);
-        return Object.entries(report.buckets).map(([key, entry]) => ({
-            label: key.charAt(0).toUpperCase() + key.slice(1),
+        return Object.entries(report.buckets).map(([, entry]) => ({
+            label: entry.label,
             actualSpent: entry.actualSpent,
             scaledTarget: entry.budgetTarget * months,
             withinBudget: entry.actualSpent <= entry.budgetTarget * months,
         }));
     });
 
-    readonly checklistItems = computed(() => {
-        const report = this.reportSignal()();
-        if (!report) {
+    readonly checklistItems = computed((): ChecklistItem[] => {
+        const steps = this.workflowService.getStepsSignal()();
+        const completion = this.workflowService.getCompletionSignal()();
+        const todoStep = steps.find((s) => s.id === 'todo');
+        if (!todoStep) {
             return [];
         }
-        return Object.entries(report.checklist).map(([key, checked]) => ({
-            label: key.replace(/([A-Z])/g, ' $1').trim(),
-            checked,
+
+        return todoStep.fields.map((field) => ({
+            label: field.label,
+            checked:
+                completion[field.key] === true || completion[todoStep.id] === true,
         }));
+    });
+
+    readonly canMarkComplete = computed(() => {
+        const completion = this.workflowService.getCompletionSignal()();
+        return this.workflowService
+            .getStepsSignal()()
+            .filter((step) => !step.allowSkip)
+            .every((step) => completion[step.id] === true);
+    });
+
+    readonly allStepsComplete = computed(() => {
+        const completion = this.workflowService.getCompletionSignal()();
+        return this.workflowService
+            .getStepsSignal()()
+            .every((step) => completion[step.id] === true);
     });
 
     protected readonly formatCurrency = formatCurrency;
 
     markComplete(): void {
-        const steps = this.workflowService.getStepsSignal()();
-        for (const step of steps) {
-            this.workflowService.markStepComplete(step.id, true);
-        }
+        this.workflowService.markOptionalStepsComplete();
     }
 
     async copyJson(): Promise<void> {

@@ -34,6 +34,18 @@ export class AssetsComponent {
 
     private readonly dataService = inject(DataService);
 
+    readonly accountFields = computed(() => {
+        const report = this.reportSignal()();
+        if (!report) {
+            return [];
+        }
+        return Object.entries(report.accounts).map(([key, entry]) => ({
+            key,
+            label: entry.label,
+            type: entry.type,
+        }));
+    });
+
     getValue(key: string): number {
         return this.reportSignal()()?.accounts[key]?.value ?? 0;
     }

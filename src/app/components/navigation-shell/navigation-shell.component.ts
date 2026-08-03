@@ -165,15 +165,8 @@ export class NavigationShellComponent implements AfterViewInit, OnDestroy {
             this.dataService.getActiveReportSignal(),
         );
 
-        if (step.component !== 'FinalSummaryComponent' && step.component !== 'TotalsComponent') {
+        if (step.component !== 'FinalSummaryComponent' && step.component !== 'TotalsComponent' && step.component !== 'NotesComponent') {
             this.componentRef.setInput('step', step);
-        }
-
-        if (step.component === 'BudgetBucketComponent') {
-            this.componentRef.setInput(
-                'budgetTargets',
-                this.dataService.getBudgetTargetsSignal()(),
-            );
         }
 
         if ('complete' in instance) {

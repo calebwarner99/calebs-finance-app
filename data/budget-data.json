@@ -1,0 +1,173 @@
+{
+  "reports": [
+    {
+      "reportId": "e42da3e0-522b-4f54-9100-c807844f113f",
+      "name": "Test 2",
+      "startMonth": "2025-04",
+      "endMonth": "2025-05",
+      "createdAt": "2026-08-03T22:23:18.137Z",
+      "modifiedAt": "2026-08-03T22:24:15.269Z",
+      "accounts": {
+        "checking": {
+          "value": 200,
+          "label": "Checking",
+          "type": "number"
+        },
+        "savings": {
+          "value": 0,
+          "label": "Savings",
+          "type": "number"
+        },
+        "brokerage": {
+          "value": 0,
+          "label": "Brokerage",
+          "type": "number"
+        },
+        "roth": {
+          "value": 0,
+          "label": "ROTH IRA",
+          "type": "number"
+        },
+        "hsa": {
+          "value": 0,
+          "label": "HSA",
+          "type": "number"
+        }
+      },
+      "liabilities": {
+        "creditCards": {
+          "value": 0,
+          "label": "Credit Card Balances",
+          "type": "number"
+        },
+        "loans": {
+          "value": 0,
+          "label": "Other Loans",
+          "type": "number"
+        }
+      },
+      "buckets": {
+        "groceries": {
+          "budgetTarget": 400,
+          "actualSpent": 0,
+          "label": "Groceries",
+          "type": "number"
+        },
+        "gas": {
+          "budgetTarget": 150,
+          "actualSpent": 0,
+          "label": "Gas",
+          "type": "number"
+        },
+        "merchandise": {
+          "budgetTarget": 200,
+          "actualSpent": 0,
+          "label": "Merchandise",
+          "type": "number"
+        },
+        "restaurants": {
+          "budgetTarget": 250,
+          "actualSpent": 0,
+          "label": "Restaurants",
+          "type": "number"
+        }
+      },
+      "workflow-completions": {
+        "assets": false,
+        "liabilities": false,
+        "netWorth": false,
+        "buckets": false,
+        "todo": false,
+        "notes": false,
+        "summary": false
+      },
+      "notes": ""
+    },
+    {
+      "reportId": "fa9f9493-c24c-428d-a691-6c539b36c046",
+      "name": "Test 1",
+      "startMonth": "2025-02",
+      "endMonth": "2025-03",
+      "createdAt": "2026-08-03T22:19:12.252Z",
+      "modifiedAt": "2026-08-03T22:22:53.359Z",
+      "accounts": {
+        "checking": {
+          "value": 1200,
+          "label": "Checking",
+          "type": "number"
+        },
+        "savings": {
+          "value": 300,
+          "label": "Savings",
+          "type": "number"
+        },
+        "brokerage": {
+          "value": 200,
+          "label": "Brokerage",
+          "type": "number"
+        },
+        "roth": {
+          "value": 200,
+          "label": "ROTH IRA",
+          "type": "number"
+        },
+        "hsa": {
+          "value": 300,
+          "label": "HSA",
+          "type": "number"
+        }
+      },
+      "liabilities": {
+        "creditCards": {
+          "value": 250,
+          "label": "Credit Card Balances",
+          "type": "number"
+        },
+        "loans": {
+          "value": 0,
+          "label": "Other Loans",
+          "type": "number"
+        }
+      },
+      "buckets": {
+        "groceries": {
+          "budgetTarget": 400,
+          "actualSpent": 100,
+          "label": "Groceries",
+          "type": "number"
+        },
+        "gas": {
+          "budgetTarget": 150,
+          "actualSpent": 100,
+          "label": "Gas",
+          "type": "number"
+        },
+        "merchandise": {
+          "budgetTarget": 200,
+          "actualSpent": 150,
+          "label": "Merchandise",
+          "type": "number"
+        },
+        "restaurants": {
+          "budgetTarget": 250,
+          "actualSpent": 100,
+          "label": "Restaurants",
+          "type": "number"
+        }
+      },
+      "workflow-completions": {
+        "assets": true,
+        "liabilities": true,
+        "netWorth": true,
+        "buckets": true,
+        "todo": true,
+        "notes": true,
+        "summary": false,
+        "bankStatements": true,
+        "creditCard": true
+      },
+      "notes": "Yo"
+    }
+  ],
+  "activeReportId": "fa9f9493-c24c-428d-a691-6c539b36c046"
+}

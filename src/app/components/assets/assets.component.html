@@ -1,7 +1,7 @@
 <div class="content">
     <p class="subtitle">Enter your account balances.</p>
 
-    @for (field of step().fields; track field.key) {
+    @for (field of accountFields(); track field.key) {
         <div class="field">
             <label class="label">{{ field.label }}</label>
             <div class="control">

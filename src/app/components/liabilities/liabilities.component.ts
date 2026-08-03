@@ -1,4 +1,4 @@
-import { Component, Signal, inject, input, output, signal } from '@angular/core';
+import { Component, Signal, computed, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NumericEntry, Report } from '../../models/report.model';
 import { Step } from '../../models/workflow.model';
@@ -20,6 +20,18 @@ export class LiabilitiesComponent {
     readonly update = output<Partial<Report>>();
 
     private readonly dataService = inject(DataService);
+
+    readonly liabilityFields = computed(() => {
+        const report = this.reportSignal()();
+        if (!report) {
+            return [];
+        }
+        return Object.entries(report.liabilities).map(([key, entry]) => ({
+            key,
+            label: entry.label,
+            type: entry.type,
+        }));
+    });
 
     getValue(key: string): number {
         return this.reportSignal()()?.liabilities[key]?.value ?? 0;

@@ -1,0 +1,61 @@
+[
+  {
+    "id": "assets",
+    "component": "AssetsComponent",
+    "title": "Assets",
+    "allowSkip": false,
+    "fields": [],
+    "next": "liabilities"
+  },
+  {
+    "id": "liabilities",
+    "component": "LiabilitiesComponent",
+    "title": "Liabilities",
+    "allowSkip": false,
+    "fields": [],
+    "next": "netWorth"
+  },
+  {
+    "id": "netWorth",
+    "component": "NetWorthComponent",
+    "title": "Net Worth",
+    "allowSkip": false,
+    "fields": [],
+    "next": "buckets"
+  },
+  {
+    "id": "buckets",
+    "component": "BudgetBucketComponent",
+    "title": "Budget Buckets",
+    "allowSkip": false,
+    "fields": [],
+    "next": "todo"
+  },
+  {
+    "id": "todo",
+    "component": "TodoComponent",
+    "title": "Checklist",
+    "allowSkip": true,
+    "fields": [
+      { "key": "bankStatements", "label": "Include bank statements", "type": "boolean" },
+      { "key": "creditCard", "label": "Include credit card purchases", "type": "boolean" }
+    ],
+    "next": "notes"
+  },
+  {
+    "id": "notes",
+    "component": "NotesComponent",
+    "title": "Notes",
+    "allowSkip": false,
+    "fields": [],
+    "next": "summary"
+  },
+  {
+    "id": "summary",
+    "component": "FinalSummaryComponent",
+    "title": "Summary",
+    "allowSkip": false,
+    "fields": [],
+    "next": null
+  }
+]

@@ -14,10 +14,10 @@ export const appConfig: ApplicationConfig = {
         provideAppInitializer(() => {
             const dataService = inject(DataService);
             const workflowService = inject(WorkflowService);
-            return Promise.all([
-                dataService.loadSeedData(),
-                workflowService.loadWorkflowFromAssets('/assets/workflows/budget-workflow.json'),
-            ]);
+            return (async () => {
+                await workflowService.loadWorkflow();
+                await dataService.loadSeedData();
+            })();
         }),
     ],
 };

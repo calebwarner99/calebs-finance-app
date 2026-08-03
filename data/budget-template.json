@@ -1,0 +1,19 @@
+{
+  "accounts": {
+    "checking": { "label": "Checking", "type": "number", "defaultValue": 0 },
+    "savings": { "label": "Savings", "type": "number", "defaultValue": 0 },
+    "brokerage": { "label": "Brokerage", "type": "number", "defaultValue": 0 },
+    "roth": { "label": "ROTH IRA", "type": "number", "defaultValue": 0 },
+    "hsa": { "label": "HSA", "type": "number", "defaultValue": 0 }
+  },
+  "liabilities": {
+    "creditCards": { "label": "Credit Card Balances", "type": "number", "defaultValue": 0 },
+    "loans": { "label": "Other Loans", "type": "number", "defaultValue": 0 }
+  },
+  "buckets": {
+    "groceries": { "label": "Groceries", "type": "number", "monthlyTarget": 400 },
+    "gas": { "label": "Gas", "type": "number", "monthlyTarget": 150 },
+    "merchandise": { "label": "Merchandise", "type": "number", "monthlyTarget": 200 },
+    "restaurants": { "label": "Restaurants", "type": "number", "monthlyTarget": 250 }
+  }
+}

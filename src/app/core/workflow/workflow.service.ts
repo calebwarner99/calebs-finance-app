@@ -1,4 +1,4 @@
-import { Injectable, Signal, signal } from '@angular/core';
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { CompletionMap, Step, StepData, StepDataMap } from '../../models/workflow.model';
@@ -8,17 +8,24 @@ export type Unsubscribe = () => void;
 
 @Injectable({ providedIn: 'root' })
 export class WorkflowService {
+    private readonly http = inject(HttpClient);
+    private readonly dataService = inject(DataService);
+
     private readonly stepsSignal = signal<Step[]>([]);
     private readonly currentStepSignal = signal<Step | null>(null);
     private readonly stepDataSignal = signal<StepDataMap>({});
-    private readonly completionSignal = signal<CompletionMap>({});
 
     private readonly stepChangeCallbacks = new Set<(step: Step | null) => void>();
 
-    constructor(
-        private readonly http: HttpClient,
-        private readonly dataService: DataService,
-    ) {}
+    readonly completionSignal: Signal<CompletionMap> = computed(() => {
+        const report = this.dataService.getActiveReportSignal()();
+        const steps = this.stepsSignal();
+        const map: CompletionMap = {};
+        for (const step of steps) {
+            map[step.id] = report?.['workflow-completions']?.[step.id] ?? false;
+        }
+        return map;
+    });
 
     getStepsSignal(): Signal<Step[]> {
         return this.stepsSignal.asReadonly();
@@ -33,19 +40,14 @@ export class WorkflowService {
     }
 
     getCompletionSignal(): Signal<CompletionMap> {
-        return this.completionSignal.asReadonly();
+        return this.completionSignal;
     }
 
-    async loadWorkflowFromAssets(path: string): Promise<void> {
-        const steps = await firstValueFrom(this.http.get<Step[]>(path));
+    async loadWorkflow(): Promise<void> {
+        const steps = await firstValueFrom(this.http.get<Step[]>('/api/budget-workflow'));
         this.stepsSignal.set(steps);
         this.dataService.setWorkflowConfig(steps);
-
-        const completion: CompletionMap = {};
-        for (const step of steps) {
-            completion[step.id] = false;
-        }
-        this.completionSignal.set(completion);
+        this.syncCompletionsFromActiveReport(steps);
 
         if (steps.length > 0) {
             this.goToStep(steps[0].id);
@@ -90,20 +92,27 @@ export class WorkflowService {
     }
 
     markStepComplete(stepId: string, completed: boolean): void {
-        this.completionSignal.update((map) => ({
-            ...map,
-            [stepId]: completed,
-        }));
+        this.dataService.updateActiveReportCompletions(stepId, completed);
+    }
+
+    markOptionalStepsComplete(): void {
+        const report = this.dataService.getActiveReportSignal()();
+        if (!report) {
+            return;
+        }
+        const completions = { ...report['workflow-completions'] };
+        for (const step of this.stepsSignal()) {
+            if (step.allowSkip) {
+                completions[step.id] = true;
+            }
+        }
+        this.dataService.updateActiveReport({ 'workflow-completions': completions });
     }
 
     resetWorkflow(): void {
-        const steps = this.stepsSignal();
-        const completion: CompletionMap = {};
-        for (const step of steps) {
-            completion[step.id] = false;
-        }
-        this.completionSignal.set(completion);
         this.stepDataSignal.set({});
+        this.syncCompletionsFromActiveReport(this.stepsSignal());
+        const steps = this.stepsSignal();
         if (steps.length > 0) {
             this.goToStep(steps[0].id);
         }
@@ -112,6 +121,24 @@ export class WorkflowService {
     onStepChange(callback: (step: Step | null) => void): Unsubscribe {
         this.stepChangeCallbacks.add(callback);
         return () => this.stepChangeCallbacks.delete(callback);
+    }
+
+    private syncCompletionsFromActiveReport(steps: Step[]): void {
+        const report = this.dataService.getActiveReportSignal()();
+        if (!report) {
+            return;
+        }
+        const completions = { ...report['workflow-completions'] };
+        let changed = false;
+        for (const step of steps) {
+            if (!(step.id in completions)) {
+                completions[step.id] = false;
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.dataService.updateActiveReport({ 'workflow-completions': completions });
+        }
     }
 
     private notifyStepChange(step: Step | null): void {
