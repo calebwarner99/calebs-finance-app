@@ -1,0 +1,86 @@
+<app-budget-bucket
+    [step]="step()"
+    [reportSignal]="reportSignal()"
+    [readonly]="true"
+/>
+
+<div class="content mt-5 pt-5" style="border-top: 1px solid #dbdbdb">
+    <p class="subtitle">Import spending from CSV</p>
+    <p class="mb-4">
+        Upload a CSV with Amount and Bucket/Category columns. Accepting the import
+        replaces all bucket totals with CSV values.
+    </p>
+
+    <div
+        class="file has-name is-boxed"
+        [class.is-dragover]="dragOver()"
+        (drop)="onDrop($event)"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave()"
+    >
+        <label class="file-label">
+            <input
+                class="file-input"
+                type="file"
+                accept=".csv"
+                (change)="onFileSelected($event)"
+            />
+            <span class="file-cta">
+                <span class="file-icon">📄</span>
+                <span class="file-label">Choose a CSV…</span>
+            </span>
+            <span class="file-name">{{ file()?.name ?? 'Drop CSV here or click to upload' }}</span>
+        </label>
+    </div>
+
+    <button class="button is-primary mt-3" [disabled]="!file()" (click)="processCsv()">
+        Process
+    </button>
+</div>
+
+<div class="modal" [class.is-active]="showModal()">
+    <div class="modal-background" (click)="closeModal()"></div>
+    <div class="modal-content box">
+        @if (errors().length) {
+            <p class="has-text-danger mb-4">
+                {{ errors().join(', ') }}
+            </p>
+        }
+
+        <table class="table is-fullwidth">
+            <thead>
+                <tr>
+                    <th>Bucket</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (row of preview(); track row.bucket) {
+                    <tr>
+                        <td>{{ formatBucketDisplay(row.bucket) }}</td>
+                        <td>{{ row.amount.toFixed(2) }}</td>
+                        <td>
+                            <span
+                                [class.has-text-success]="row.exists"
+                                [class.has-text-danger]="!row.exists"
+                            >
+                                {{ row.exists ? 'OK' : 'Unknown' }}
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="buttons">
+            <button class="button is-success" (click)="accept()">Accept</button>
+            <button class="button" (click)="closeModal()">Go Back</button>
+        </div>
+    </div>
+    <button
+        class="modal-close is-large"
+        aria-label="close"
+        (click)="closeModal()"
+    ></button>
+</div>

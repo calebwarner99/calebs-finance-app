@@ -48,3 +48,14 @@ export function formatReportLabel(report: Report): string {
 export function generateReportName(startMonth: string, endMonth: string): string {
     return `Report ${startMonth} to ${endMonth}`;
 }
+
+export function formatBucketDisplay(name: string): string {
+    return name
+        .split(/\s+/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+}
+
+export function roundToTwoDecimals(value: number): number {
+    return Math.round(value * 100) / 100;
+}

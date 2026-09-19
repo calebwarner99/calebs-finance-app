@@ -1,31 +1,50 @@
 <div class="content">
-    <p class="subtitle">Enter actual spending for each bucket.</p>
+    <p class="subtitle">
+        {{
+            readonly()
+                ? 'Budget bucket spending for this report.'
+                : 'Enter actual spending for each bucket.'
+        }}
+    </p>
 
-    @for (bucket of bucketViews(); track bucket.key) {
-        <div class="field">
-            <label class="label">{{ bucket.label }}</label>
-            <div class="control">
-                <input
-                    class="input"
-                    type="number"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    min="0"
-                    step="1"
-                    appNumericInput
-                    [value]="bucket.actualSpent"
-                    (valueChange)="onSpentChange(bucket.key, $event)"
-                />
-            </div>
-            <p
-                class="help"
-                [class.has-text-success]="bucket.withinBudget"
-                [class.has-text-danger]="!bucket.withinBudget"
-            >
-                Budget: {{ formatCurrency(bucket.scaledTarget) }}
-                —
-                {{ bucket.withinBudget ? 'Within budget' : 'Over budget' }}
-            </p>
-        </div>
-    }
+    <table class="table is-fullwidth">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th>Actual</th>
+                <th>Budget</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (bucket of bucketViews(); track bucket.key) {
+                <tr>
+                    <td>{{ bucket.label }}</td>
+                    <td>
+                        @if (readonly()) {
+                            {{ formatCurrency(bucket.actualSpent) }}
+                        } @else {
+                            <input
+                                class="input"
+                                type="number"
+                                inputmode="decimal"
+                                min="0"
+                                step="0.01"
+                                appNumericInput
+                                [value]="bucket.actualSpent"
+                                (valueChange)="onSpentChange(bucket.key, $event)"
+                            />
+                        }
+                    </td>
+                    <td>{{ formatCurrency(bucket.scaledTarget) }}</td>
+                    <td
+                        [class.has-text-success]="bucket.withinBudget"
+                        [class.has-text-danger]="!bucket.withinBudget"
+                    >
+                        {{ bucket.withinBudget ? 'Within budget' : 'Over budget' }}
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

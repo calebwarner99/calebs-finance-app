@@ -1,0 +1,256 @@
+<requirements>
+  <feature name="Budget Bucket CSV Import">
+    <summary>
+      Replace manual bucket entry with a new CSV‑driven workflow step.
+      User uploads a CSV containing Amount + Bucket/Category columns.
+      App parses, aggregates, previews, validates, and applies bucket totals.
+    </summary>
+
+    <csv-spec>
+      <columns>
+        <required>Amount</required>
+        <required>Bucket OR Category</required>
+        <ignored>Date</ignored>
+        <ignored>Company</ignored>
+      </columns>
+      <format>
+        <delimiter>comma</delimiter>
+        <rows>single-line</rows>
+        <quotes>supported</quotes>
+      </format>
+      <parsing-rules>
+        <bucket-normalization>lowercase + trim</bucket-normalization>
+        <amount>numeric; negatives allowed</amount>
+        <invalid-rows>ignored</invalid-rows>
+      </parsing-rules>
+    </csv-spec>
+
+    <bucket-matching>
+      <matching>case-insensitive + trimmed</matching>
+      <unknown-buckets>ignored + shown in preview as red</unknown-buckets>
+      <aggregation>sum all amounts per bucket</aggregation>
+      <overwrite>actualSpent replaced with CSV totals</overwrite>
+    </bucket-matching>
+
+    <ui>
+      <component>BudgetBucketCsvComponent</component>
+      <upload>
+        <drag-drop>true</drag-drop>
+        <click-upload>true</click-upload>
+      </upload>
+      <process-flow>
+        <step>Upload CSV</step>
+        <step>Click "Process"</step>
+        <step>Modal opens with preview table</step>
+        <step>Valid buckets = green; unknown buckets = red</step>
+        <step>Errors shown at top of modal</step>
+        <step>User clicks "Accept" or "Go Back"</step>
+      </process-flow>
+      <modal>Bulma modal markup</modal>
+    </ui>
+
+    <workflow>
+      <replace-step id="buckets" component="BudgetBucketCsvComponent"/>
+      <completion>Step completes normally when user clicks Next</completion>
+    </workflow>
+
+    <persistence>
+      <save>dataService.updateActiveReport</save>
+      <timing>immediate</timing>
+    </persistence>
+
+    <component-registry>
+      <add key="BudgetBucketCsvComponent"/>
+    </component-registry>
+  </feature>
+</requirements>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+===================    Other helpful info    =====================
+
+See context-output.txt
+
+
+
+Below are all files that must be added or modified, with current code and replacement code.
+
+✅ 1. Add new component: budget-bucket-csv
+NEW FILE: src/app/components/budget-bucket-csv/budget-bucket-csv.component.ts
+ts
+import { Component, inject, signal } from '@angular/core';
+import { DataService } from '../../core/data/data.service';
+import { Step } from '../../models/workflow.model';
+import { Report } from '../../models/report.model';
+
+@Component({
+  selector: 'app-budget-bucket-csv',
+  standalone: true,
+  templateUrl: './budget-bucket-csv.component.html'
+})
+export class BudgetBucketCsvComponent {
+  readonly step = signal<Step | null>(null);
+  readonly report = inject(DataService).getActiveReportSignal();
+
+  file = signal<File | null>(null);
+  preview = signal<{ bucket: string; amount: number; exists: boolean }[]>([]);
+  errors = signal<string[]>([]);
+  showModal = signal(false);
+
+  onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    this.file.set(input.files?.[0] ?? null);
+  }
+
+  async processCsv() {
+    const f = this.file();
+    if (!f) return;
+
+    const text = await f.text();
+    const rows = text.split('\n').map(r => r.trim()).filter(r => r.length > 0);
+
+    const report = this.report();
+    if (!report) return;
+
+    const buckets = report.buckets;
+    const totals: Record<string, number> = {};
+    const errors: string[] = [];
+
+    for (const row of rows) {
+      const parts = row.split(',');
+      if (parts.length < 2) continue;
+
+      const rawBucket = (parts[3] ?? parts[1] ?? '').trim().toLowerCase();
+      const rawAmount = parts[2] ?? '';
+
+      const amount = Number(rawAmount);
+      if (!Number.isFinite(amount)) continue;
+
+      if (!rawBucket) continue;
+
+      totals[rawBucket] = (totals[rawBucket] ?? 0) + amount;
+    }
+
+    const previewRows = Object.entries(totals).map(([bucket, amount]) => {
+      const exists = Object.keys(buckets)
+        .map(k => k.toLowerCase())
+        .includes(bucket);
+      return { bucket, amount, exists };
+    });
+
+    this.preview.set(previewRows);
+    this.errors.set(errors);
+    this.showModal.set(true);
+  }
+
+  accept() {
+    const report = this.report();
+    if (!report) return;
+
+    const buckets = { ...report.buckets };
+
+    for (const row of this.preview()) {
+      if (!row.exists) continue;
+
+      const key = Object.keys(buckets).find(
+        k => k.toLowerCase() === row.bucket
+      );
+      if (!key) continue;
+
+      buckets[key] = {
+        ...buckets[key],
+        actualSpent: row.amount
+      };
+    }
+
+    inject(DataService).updateActiveReport({ buckets });
+    this.showModal.set(false);
+  }
+}
+NEW FILE: budget-bucket-csv.component.html
+html
+<div class="content">
+  <p class="subtitle">Upload CSV to fill budget buckets.</p>
+
+  <div class="file has-name is-boxed">
+    <label class="file-label">
+      <input class="file-input" type="file" accept=".csv" (change)="onFileSelected($event)" />
+      <span class="file-cta">
+        <span class="file-icon">📄</span>
+        <span class="file-label">Choose a CSV…</span>
+      </span>
+      <span class="file-name">{{ file()?.name }}</span>
+    </label>
+  </div>
+
+  <button class="button is-primary mt-3" (click)="processCsv()">Process</button>
+</div>
+
+<div class="modal" [class.is-active]="showModal()">
+  <div class="modal-background"></div>
+  <div class="modal-content box">
+
+    <p *ngIf="errors().length" class="has-text-danger">
+      {{ errors().join(', ') }}
+    </p>
+
+    <table class="table is-fullwidth">
+      <thead>
+        <tr>
+          <th>Bucket</th>
+          <th>Amount</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of preview()">
+          <td>{{ row.bucket }}</td>
+          <td>{{ row.amount }}</td>
+          <td>
+            <span [class.has-text-success]="row.exists"
+                  [class.has-text-danger]="!row.exists">
+              {{ row.exists ? 'OK' : 'Unknown' }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="buttons">
+      <button class="button is-success" (click)="accept()">Accept</button>
+      <button class="button" (click)="showModal.set(false)">Go Back</button>
+    </div>
+
+  </div>
+  <button class="modal-close is-large" aria-label="close" (click)="showModal.set(false)"></button>
+</div>
+✅ 2. Modify component-registry.ts
+CURRENT CODE
+ts
+"BudgetBucketComponent": BudgetBucketComponent,
+REPLACEMENT CODE
+ts
+"BudgetBucketCsvComponent": BudgetBucketCsvComponent,
+And import:
+
+ts
+import { BudgetBucketCsvComponent } from '../../components/budget-bucket-csv/budget-bucket-csv.component';
+✅ 3. Modify workflow JSON
+CURRENT
+json
+{ "id": "buckets", "component": "BudgetBucketComponent" }
+REPLACEMENT
+json
+{ "id": "buckets", "component": "BudgetBucketCsvComponent" }
+

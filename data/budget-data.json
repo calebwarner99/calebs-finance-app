@@ -6,7 +6,7 @@
       "startMonth": "2025-04",
       "endMonth": "2025-05",
       "createdAt": "2026-08-03T22:23:18.137Z",
-      "modifiedAt": "2026-08-03T22:24:15.269Z",
+      "modifiedAt": "2026-09-04T02:00:41.003Z",
       "accounts": {
         "checking": {
           "value": 200,
@@ -67,18 +67,18 @@
         },
         "restaurants": {
           "budgetTarget": 250,
-          "actualSpent": 0,
+          "actualSpent": 13.03,
           "label": "Restaurants",
           "type": "number"
         }
       },
       "workflow-completions": {
-        "assets": false,
-        "liabilities": false,
-        "netWorth": false,
-        "buckets": false,
-        "todo": false,
-        "notes": false,
+        "assets": true,
+        "liabilities": true,
+        "netWorth": true,
+        "buckets": true,
+        "todo": true,
+        "notes": true,
         "summary": false
       },
       "notes": ""
@@ -89,7 +89,7 @@
       "startMonth": "2025-02",
       "endMonth": "2025-03",
       "createdAt": "2026-08-03T22:19:12.252Z",
-      "modifiedAt": "2026-08-03T22:22:53.359Z",
+      "modifiedAt": "2026-09-04T01:44:02.629Z",
       "accounts": {
         "checking": {
           "value": 1200,
@@ -150,7 +150,7 @@
         },
         "restaurants": {
           "budgetTarget": 250,
-          "actualSpent": 100,
+          "actualSpent": 13.03,
           "label": "Restaurants",
           "type": "number"
         }
@@ -169,5 +169,5 @@
       "notes": "Yo"
     }
   ],
-  "activeReportId": "fa9f9493-c24c-428d-a691-6c539b36c046"
+  "activeReportId": "e42da3e0-522b-4f54-9100-c807844f113f"
 }

@@ -23,14 +23,16 @@ interface BucketView {
 export class BudgetBucketComponent {
     readonly step = input.required<Step>();
     readonly reportSignal = input.required<Signal<Report | null>>();
+    readonly readonly = input(false);
 
     readonly complete = output<void>();
     readonly update = output<Partial<Report>>();
 
     private readonly dataService = inject(DataService);
+    private readonly activeReport = this.dataService.getActiveReportSignal();
 
     readonly bucketViews = computed((): BucketView[] => {
-        const report = this.reportSignal()();
+        const report = this.activeReport();
         if (!report) {
             return [];
         }
@@ -51,7 +53,7 @@ export class BudgetBucketComponent {
     }
 
     private persistBucket(key: string, patch: Partial<BucketEntry>): void {
-        const report = this.reportSignal()();
+        const report = this.activeReport();
         if (!report) {
             return;
         }

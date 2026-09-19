@@ -25,7 +25,7 @@
   },
   {
     "id": "buckets",
-    "component": "BudgetBucketComponent",
+    "component": "BudgetBucketCsvComponent",
     "title": "Budget Buckets",
     "allowSkip": false,
     "fields": [],
