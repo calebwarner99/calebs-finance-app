@@ -6,7 +6,7 @@
       "startMonth": "2025-04",
       "endMonth": "2025-05",
       "createdAt": "2026-08-03T22:23:18.137Z",
-      "modifiedAt": "2026-09-04T02:00:41.003Z",
+      "modifiedAt": "2026-09-19T20:56:10.748Z",
       "accounts": {
         "checking": {
           "value": 200,
@@ -81,7 +81,7 @@
         "notes": true,
         "summary": false
       },
-      "notes": ""
+      "notes": "A note that I wrote"
     },
     {
       "reportId": "fa9f9493-c24c-428d-a691-6c539b36c046",

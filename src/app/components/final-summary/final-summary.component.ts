@@ -1,5 +1,6 @@
 import {
     Component,
+    Injector,
     Signal,
     computed,
     inject,
@@ -10,11 +11,7 @@ import {
 import { Report } from '../../models/report.model';
 import { DataService } from '../../core/data/data.service';
 import { WorkflowService } from '../../core/workflow/workflow.service';
-import {
-    computeNetWorth,
-    formatCurrency,
-    monthCount,
-} from '../../shared/utils/finance.utils';
+import { computeNetWorth, formatCurrency, monthCount } from '../../shared/utils/finance.utils';
 
 interface SummaryBucket {
     label: string;
@@ -40,6 +37,7 @@ export class FinalSummaryComponent {
 
     private readonly dataService = inject(DataService);
     private readonly workflowService = inject(WorkflowService);
+    private readonly injector = inject(Injector);
 
     readonly copied = signal(false);
 
@@ -72,8 +70,7 @@ export class FinalSummaryComponent {
 
         return todoStep.fields.map((field) => ({
             label: field.label,
-            checked:
-                completion[field.key] === true || completion[todoStep.id] === true,
+            checked: completion[field.key] === true || completion[todoStep.id] === true,
         }));
     });
 
@@ -96,6 +93,21 @@ export class FinalSummaryComponent {
 
     markComplete(): void {
         this.workflowService.markOptionalStepsComplete();
+    }
+
+    onGenerateExcelReport(): void {
+        const report = this.dataService.getActiveReportSignal()();
+        if (!report) {
+            return;
+        }
+        const steps = this.workflowService.getStepsSignal()();
+        void import('../../core/export/excel-report.service')
+            .then(({ ExcelReportService }) => {
+                this.injector.get(ExcelReportService).generateReportExcel(report, steps);
+            })
+            .catch((err) => {
+                console.error(err);
+            });
     }
 
     async copyJson(): Promise<void> {

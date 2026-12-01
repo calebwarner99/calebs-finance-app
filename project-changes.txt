@@ -1,256 +1,307 @@
-<requirements>
-  <feature name="Budget Bucket CSV Import">
-    <summary>
-      Replace manual bucket entry with a new CSV‑driven workflow step.
-      User uploads a CSV containing Amount + Bucket/Category columns.
-      App parses, aggregates, previews, validates, and applies bucket totals.
-    </summary>
+<FinanceExcelExportSpec version="1.0">
+  <Context>
+    <App>Angular 21 budgeting workflow app</App>
+    <Goal>Generate an Excel (.xlsx) report for the currently active budget report via a button in the final summary view.</Goal>
+    <SeparationOfConcerns>
+      <Rule>Excel generation logic lives in a dedicated service.</Rule>
+      <Rule>FinalSummaryComponent only triggers the service; no heavy logic added there.</Rule>
+    </SeparationOfConcerns>
+  </Context>
 
-    <csv-spec>
-      <columns>
-        <required>Amount</required>
-        <required>Bucket OR Category</required>
-        <ignored>Date</ignored>
-        <ignored>Company</ignored>
-      </columns>
-      <format>
-        <delimiter>comma</delimiter>
-        <rows>single-line</rows>
-        <quotes>supported</quotes>
-      </format>
-      <parsing-rules>
-        <bucket-normalization>lowercase + trim</bucket-normalization>
-        <amount>numeric; negatives allowed</amount>
-        <invalid-rows>ignored</invalid-rows>
-      </parsing-rules>
-    </csv-spec>
+  <DataSources>
+    <ReportSource>
+      <Provider>DataService.getActiveReportSignal()</Provider>
+      <Type>Report</Type>
+      <Fields>
+        <Accounts>report.accounts (Record&lt;string, NumericEntry&gt;)</Accounts>
+        <Liabilities>report.liabilities (Record&lt;string, NumericEntry&gt;)</Liabilities>
+        <Buckets>report.buckets (Record&lt;string, BucketEntry&gt;)</Buckets>
+        <Completions>report['workflow-completions'] (Record&lt;string, boolean&gt;)</Completions>
+        <Notes>report.notes (string, may contain '\n')</Notes>
+      </Fields>
+    </ReportSource>
+    <WorkflowSource>
+      <Provider>WorkflowService.getStepsSignal()</Provider>
+      <Type>Step[]</Type>
+      <Fields>
+        <Id>step.id</Id>
+        <Title>step.title</Title>
+        <AllowSkip>step.allowSkip</AllowSkip>
+      </Fields>
+    </WorkflowSource>
+  </DataSources>
 
-    <bucket-matching>
-      <matching>case-insensitive + trimmed</matching>
-      <unknown-buckets>ignored + shown in preview as red</unknown-buckets>
-      <aggregation>sum all amounts per bucket</aggregation>
-      <overwrite>actualSpent replaced with CSV totals</overwrite>
-    </bucket-matching>
+  <LibraryAndDownload>
+    <ExcelLibrary>
+      <Name>SheetJS (xlsx)</Name>
+      <Usage>Client-side workbook creation and browser download.</Usage>
+    </ExcelLibrary>
+    <DownloadBehavior>
+      <Trigger>Click "Generate Excel Report" button in FinalSummaryComponent</Trigger>
+      <Filename>
+        <Pattern>yyyy-MM-dd Finances.xlsx</Pattern>
+        <DateSource>Today’s date (local system date at time of generation)</DateSource>
+      </Filename>
+      <Method>Browser download (e.g., using Blob + anchor click or SheetJS helper).</Method>
+    </DownloadBehavior>
+  </LibraryAndDownload>
 
-    <ui>
-      <component>BudgetBucketCsvComponent</component>
-      <upload>
-        <drag-drop>true</drag-drop>
-        <click-upload>true</click-upload>
-      </upload>
-      <process-flow>
-        <step>Upload CSV</step>
-        <step>Click "Process"</step>
-        <step>Modal opens with preview table</step>
-        <step>Valid buckets = green; unknown buckets = red</step>
-        <step>Errors shown at top of modal</step>
-        <step>User clicks "Accept" or "Go Back"</step>
-      </process-flow>
-      <modal>Bulma modal markup</modal>
-    </ui>
+  <ServiceDefinition>
+    <FilePath>src/app/core/export/excel-report.service.ts</FilePath>
+    <ClassName>ExcelReportService</ClassName>
+    <Dependencies>
+      <SheetJS>xlsx library imported in this service</SheetJS>
+      <AngularDI>Injectable service provided in root</AngularDI>
+    </Dependencies>
+    <PublicAPI>
+      <Method name="generateReportExcel">
+        <Signature>generateReportExcel(report: Report, steps: Step[]): void</Signature>
+        <Behavior>
+          <Step>Build a new workbook with four sheets: "Net Worth", "Budget", "Checklist", "Notes".</Step>
+          <Step>Populate sheets from report and steps as specified in SheetDefinitions.</Step>
+          <Step>Apply rounding and currency formatting rules.</Step>
+          <Step>Create Net Worth formula referencing Assets and Liabilities ranges.</Step>
+          <Step>Insert checkbox form controls in Checklist sheet reflecting completion booleans.</Step>
+          <Step>Trigger browser download with filename "yyyy-MM-dd Finances.xlsx".</Step>
+          <ErrorHandling>
+            <Rule>On any error, do not show UI error; log to console (console.error) and fail silently from UX perspective.</Rule>
+          </ErrorHandling>
+        </Behavior>
+      </Method>
+    </PublicAPI>
+  </ServiceDefinition>
 
-    <workflow>
-      <replace-step id="buckets" component="BudgetBucketCsvComponent"/>
-      <completion>Step completes normally when user clicks Next</completion>
-    </workflow>
+  <SummaryComponentIntegration>
+    <Component>FinalSummaryComponent</Component>
+    <HtmlChange>
+      <Button>
+        <Label>Generate Excel Report</Label>
+        <Placement>In the summary view UI, near other report actions (e.g., at bottom of summary).</Placement>
+        <Action>Calls a method on FinalSummaryComponent TS which delegates to ExcelReportService.</Action>
+      </Button>
+    </HtmlChange>
+    <TsChange>
+      <Injection>
+        <Service>ExcelReportService</Service>
+        <OtherServices>DataService, WorkflowService (or access to active report and steps via existing signals)</OtherServices>
+      </Injection>
+      <Method name="onGenerateExcelReport">
+        <Behavior>
+          <Step>Read currently active report via DataService.getActiveReportSignal().</Step>
+          <Step>Read current workflow steps via WorkflowService.getStepsSignal().</Step>
+          <Step>If active report is null, do nothing (silent fail).</Step>
+          <Step>If active report exists, call ExcelReportService.generateReportExcel(activeReport, steps).</Step>
+        </Behavior>
+      </Method>
+      <Constraint>Keep TS changes minimal: only inject service(s) and add a small handler method; no Excel logic in component.</Constraint>
+    </TsChange>
+  </SummaryComponentIntegration>
 
-    <persistence>
-      <save>dataService.updateActiveReport</save>
-      <timing>immediate</timing>
-    </persistence>
+  <SheetDefinitions>
+    <Sheet name="Net Worth">
+      <Sections>
+        <Assets>
+          <HeaderRow>
+            <RowIndex>1</RowIndex>
+            <Columns>
+              <ColumnA>Asset Name</ColumnA>
+              <ColumnB>Amount</ColumnB>
+            </Columns>
+            <Formatting>
+              <Bold>true</Bold>
+              <CurrencyColumn>B</CurrencyColumn>
+            </Formatting>
+          </HeaderRow>
+          <DataRows>
+            <Source>report.accounts</Source>
+            <RowStart>2</RowStart>
+            <Mapping>
+              <ColumnA>entry.label</ColumnA>
+              <ColumnB>roundedCurrency(entry.value)</ColumnB>
+            </Mapping>
+          </DataRows>
+        </Assets>
+        <BlankRowAfterAssets>
+          <RowIndex>assetsLastRow + 1</RowIndex>
+        </BlankRowAfterAssets>
+        <Liabilities>
+          <HeaderRow>
+            <RowIndex>assetsLastRow + 2</RowIndex>
+            <Columns>
+              <ColumnA>Liabilities</ColumnA>
+              <ColumnB>Amount</ColumnB>
+            </Columns>
+            <Formatting>
+              <Bold>true</Bold>
+              <CurrencyColumn>B</CurrencyColumn>
+            </Formatting>
+          </HeaderRow>
+          <DataRows>
+            <Source>report.liabilities</Source>
+            <RowStart>liabilitiesHeaderRow + 1</RowStart>
+            <Mapping>
+              <ColumnA>entry.label</ColumnA>
+              <ColumnB>roundedCurrency(entry.value)</ColumnB>
+            </Mapping>
+          </DataRows>
+        </Liabilities>
+        <BlankRowAfterLiabilities>
+          <RowIndex>liabilitiesLastRow + 1</RowIndex>
+        </BlankRowAfterLiabilities>
+        <NetWorthRow>
+          <RowIndex>liabilitiesLastRow + 2</RowIndex>
+          <Columns>
+            <ColumnA>Net Worth</ColumnA>
+            <ColumnB>
+              <Formula>
+                <Definition>=SUM(assetsAmountRange) - SUM(liabilitiesAmountRange)</Definition>
+                <Ranges>
+                  <AssetsAmountRange>B2:B{assetsLastRow}</AssetsAmountRange>
+                  <LiabilitiesAmountRange>B{liabilitiesHeaderRow+1}:B{liabilitiesLastRow}</LiabilitiesAmountRange>
+                </Ranges>
+              </Formula>
+            </ColumnB>
+          </Columns>
+          <Formatting>
+            <Bold>true</Bold>
+            <CurrencyColumn>B</CurrencyColumn>
+          </Formatting>
+        </NetWorthRow>
+      </Sections>
+    </Sheet>
 
-    <component-registry>
-      <add key="BudgetBucketCsvComponent"/>
-    </component-registry>
-  </feature>
-</requirements>
+    <Sheet name="Budget">
+      <HeaderRow>
+        <RowIndex>1</RowIndex>
+        <Columns>
+          <ColumnA>Expense</ColumnA>
+          <ColumnB>Amount</ColumnB>
+        </Columns>
+        <Formatting>
+          <Bold>true</Bold>
+          <CurrencyColumn>B</CurrencyColumn>
+        </Formatting>
+      </HeaderRow>
+      <DataRows>
+        <Source>report.buckets</Source>
+        <RowStart>2</RowStart>
+        <Order>As stored in report.buckets (no re-sorting)</Order>
+        <Mapping>
+          <ColumnA>bucket.label</ColumnA>
+          <ColumnB>roundedCurrency(bucket.actualSpent)</ColumnB>
+        </Mapping>
+      </DataRows>
+    </Sheet>
 
+    <Sheet name="Checklist">
+      <HeaderRow>
+        <RowIndex>1</RowIndex>
+        <MergedCells>
+          <Range>A1:B1</Range>
+          <Value>Checklist</Value>
+          <Formatting>
+            <Bold>true</Bold>
+          </Formatting>
+        </MergedCells>
+      </HeaderRow>
+      <DataRows>
+        <RowStart>2</RowStart>
+        <Source>steps (Step[])</Source>
+        <Mapping>
+          <RowPerStep>true</RowPerStep>
+          <Columns>
+            <ColumnA>
+              <Content>Checkbox form control anchored to cell A{row}</Content>
+              <CheckedState>report['workflow-completions'][step.id] === true</CheckedState>
+              <Representation>
+                <Type>Excel checkbox form control</Type>
+                <Behavior>Checked if completion is true, unchecked otherwise.</Behavior>
+              </Representation>
+            </ColumnA>
+            <ColumnB>
+              <Content>step.title</Content>
+            </ColumnB>
+          </Columns>
+        </Mapping>
+        <InclusionRules>
+          <IncludeAllSteps>true</IncludeAllSteps>
+          <IncludeOptionalSteps>true</IncludeOptionalSteps>
+        </InclusionRules>
+      </DataRows>
+    </Sheet>
 
+    <Sheet name="Notes">
+      <HeaderRow>
+        <RowIndex>1</RowIndex>
+        <Columns>
+          <ColumnA>Notes</ColumnA>
+        </Columns>
+        <Formatting>
+          <Bold>true</Bold>
+        </Formatting>
+      </HeaderRow>
+      <DataRows>
+        <RowStart>2</RowStart>
+        <Source>Aggregated notes from report.notes (and future multiple notes pages)</Source>
+        <Aggregation>
+          <CurrentBehavior>
+            <Step>Take report.notes string.</Step>
+            <Step>Split by '\n' into an array of lines.</Step>
+            <Step>Each line becomes a separate row in column A.</Step>
+          </CurrentBehavior>
+          <FutureBehavior>
+            <Rule>If multiple notes sources exist in future, concatenate all lines from all sources into one flat list of rows.</Rule>
+            <Rule>No distinction in the sheet between lines from different pages vs lines from '\n' splits.</Rule>
+          </FutureBehavior>
+        </Aggregation>
+        <Mapping>
+          <ColumnA>noteLine</ColumnA>
+        </Mapping>
+      </DataRows>
+      <ColumnLayout>
+        <ColumnAWidth>
+          <Description>Wide enough to occupy ~75% of a small laptop screen.</Description>
+          <Implementation>Set a large column width (e.g., Excel column width units tuned to approximate 75% width).</Implementation>
+        </ColumnAWidth>
+        <Wrapping>
+          <Rule>Enable text wrap for column A so long notes wrap within the wide column.</Rule>
+        </Wrapping>
+      </ColumnLayout>
+    </Sheet>
+  </SheetDefinitions>
 
+  <FormattingRules>
+    <Currency>
+      <Rule>All monetary values are whole dollars; no cents in underlying data.</Rule>
+      <Rounding>Round to nearest whole dollar before writing to cell.</Rounding>
+      <ExcelFormat>Use Excel’s native currency format for USD (e.g., "$#,##0.00") so display shows ".00" but underlying value is integer.</ExcelFormat>
+      <NegativeValues>Allowed; displayed as -$12,345.00 according to Excel’s currency formatting.</NegativeValues>
+      <Locale>Always USD, not localized to browser locale.</Locale>
+    </Currency>
+    <Titles>
+      <Rule>Sheet titles and section headers (e.g., "Asset Name", "Liabilities", "Net Worth", "Expense", "Amount", "Checklist", "Notes") are bolded.</Rule>
+      <OtherFormatting>Keep formatting minimal beyond bold headers, currency formatting, merged Checklist header, and Notes column width/wrap.</OtherFormatting>
+    </Titles>
+  </FormattingRules>
 
+  <ErrorHandling>
+    <Behavior>
+      <Rule>If Excel generation or download fails, do not show any UI error message.</Rule>
+      <Rule>Log error details to console via console.error.</Rule>
+      <Rule>No retry or fallback behavior is required.</Rule>
+    </Behavior>
+  </ErrorHandling>
 
-
-
-
-
-
-
-
-
-
-===================    Other helpful info    =====================
-
-See context-output.txt
-
-
-
-Below are all files that must be added or modified, with current code and replacement code.
-
-✅ 1. Add new component: budget-bucket-csv
-NEW FILE: src/app/components/budget-bucket-csv/budget-bucket-csv.component.ts
-ts
-import { Component, inject, signal } from '@angular/core';
-import { DataService } from '../../core/data/data.service';
-import { Step } from '../../models/workflow.model';
-import { Report } from '../../models/report.model';
-
-@Component({
-  selector: 'app-budget-bucket-csv',
-  standalone: true,
-  templateUrl: './budget-bucket-csv.component.html'
-})
-export class BudgetBucketCsvComponent {
-  readonly step = signal<Step | null>(null);
-  readonly report = inject(DataService).getActiveReportSignal();
-
-  file = signal<File | null>(null);
-  preview = signal<{ bucket: string; amount: number; exists: boolean }[]>([]);
-  errors = signal<string[]>([]);
-  showModal = signal(false);
-
-  onFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.file.set(input.files?.[0] ?? null);
-  }
-
-  async processCsv() {
-    const f = this.file();
-    if (!f) return;
-
-    const text = await f.text();
-    const rows = text.split('\n').map(r => r.trim()).filter(r => r.length > 0);
-
-    const report = this.report();
-    if (!report) return;
-
-    const buckets = report.buckets;
-    const totals: Record<string, number> = {};
-    const errors: string[] = [];
-
-    for (const row of rows) {
-      const parts = row.split(',');
-      if (parts.length < 2) continue;
-
-      const rawBucket = (parts[3] ?? parts[1] ?? '').trim().toLowerCase();
-      const rawAmount = parts[2] ?? '';
-
-      const amount = Number(rawAmount);
-      if (!Number.isFinite(amount)) continue;
-
-      if (!rawBucket) continue;
-
-      totals[rawBucket] = (totals[rawBucket] ?? 0) + amount;
-    }
-
-    const previewRows = Object.entries(totals).map(([bucket, amount]) => {
-      const exists = Object.keys(buckets)
-        .map(k => k.toLowerCase())
-        .includes(bucket);
-      return { bucket, amount, exists };
-    });
-
-    this.preview.set(previewRows);
-    this.errors.set(errors);
-    this.showModal.set(true);
-  }
-
-  accept() {
-    const report = this.report();
-    if (!report) return;
-
-    const buckets = { ...report.buckets };
-
-    for (const row of this.preview()) {
-      if (!row.exists) continue;
-
-      const key = Object.keys(buckets).find(
-        k => k.toLowerCase() === row.bucket
-      );
-      if (!key) continue;
-
-      buckets[key] = {
-        ...buckets[key],
-        actualSpent: row.amount
-      };
-    }
-
-    inject(DataService).updateActiveReport({ buckets });
-    this.showModal.set(false);
-  }
-}
-NEW FILE: budget-bucket-csv.component.html
-html
-<div class="content">
-  <p class="subtitle">Upload CSV to fill budget buckets.</p>
-
-  <div class="file has-name is-boxed">
-    <label class="file-label">
-      <input class="file-input" type="file" accept=".csv" (change)="onFileSelected($event)" />
-      <span class="file-cta">
-        <span class="file-icon">📄</span>
-        <span class="file-label">Choose a CSV…</span>
-      </span>
-      <span class="file-name">{{ file()?.name }}</span>
-    </label>
-  </div>
-
-  <button class="button is-primary mt-3" (click)="processCsv()">Process</button>
-</div>
-
-<div class="modal" [class.is-active]="showModal()">
-  <div class="modal-background"></div>
-  <div class="modal-content box">
-
-    <p *ngIf="errors().length" class="has-text-danger">
-      {{ errors().join(', ') }}
-    </p>
-
-    <table class="table is-fullwidth">
-      <thead>
-        <tr>
-          <th>Bucket</th>
-          <th>Amount</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let row of preview()">
-          <td>{{ row.bucket }}</td>
-          <td>{{ row.amount }}</td>
-          <td>
-            <span [class.has-text-success]="row.exists"
-                  [class.has-text-danger]="!row.exists">
-              {{ row.exists ? 'OK' : 'Unknown' }}
-            </span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="buttons">
-      <button class="button is-success" (click)="accept()">Accept</button>
-      <button class="button" (click)="showModal.set(false)">Go Back</button>
-    </div>
-
-  </div>
-  <button class="modal-close is-large" aria-label="close" (click)="showModal.set(false)"></button>
-</div>
-✅ 2. Modify component-registry.ts
-CURRENT CODE
-ts
-"BudgetBucketComponent": BudgetBucketComponent,
-REPLACEMENT CODE
-ts
-"BudgetBucketCsvComponent": BudgetBucketCsvComponent,
-And import:
-
-ts
-import { BudgetBucketCsvComponent } from '../../components/budget-bucket-csv/budget-bucket-csv.component';
-✅ 3. Modify workflow JSON
-CURRENT
-json
-{ "id": "buckets", "component": "BudgetBucketComponent" }
-REPLACEMENT
-json
-{ "id": "buckets", "component": "BudgetBucketCsvComponent" }
-
+  <Extensibility>
+    <ChecklistExtensibility>
+      <Rule>Checklist sheet logic is based on steps array and completion map, so adding more steps or pages in the UI will automatically reflect in the sheet.</Rule>
+    </ChecklistExtensibility>
+    <NotesExtensibility>
+      <Rule>Notes aggregation is designed to accept multiple notes sources in the future and flatten them into a single Notes sheet.</Rule>
+    </NotesExtensibility>
+    <ServiceIsolation>
+      <Rule>All Excel-related logic (sheet creation, formatting, formulas, controls, download) remains inside ExcelReportService.</Rule>
+      <Rule>Components only call service methods and pass data; they do not know about Excel internals.</Rule>
+    </ServiceIsolation>
+  </Extensibility>
+</FinanceExcelExportSpec>

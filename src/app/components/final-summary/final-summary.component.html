@@ -35,9 +35,7 @@
         <h3 class="title is-5 mt-5">Checklist</h3>
         <ul>
             @for (item of checklistItems(); track item.label) {
-                <li>
-                    {{ item.checked ? '✓' : '○' }} {{ item.label }}
-                </li>
+                <li>{{ item.checked ? '✓' : '○' }} {{ item.label }}</li>
             }
         </ul>
     }
@@ -59,12 +57,13 @@
             </button>
         </div>
         <div class="control">
-            <button
-                type="button"
-                class="button is-light"
-                (click)="copyJson()"
-            >
+            <button type="button" class="button is-light" (click)="copyJson()">
                 {{ copied() ? 'Copied!' : 'Copy JSON to Clipboard' }}
+            </button>
+        </div>
+        <div class="control">
+            <button type="button" class="button is-info" (click)="onGenerateExcelReport()">
+                Generate Excel Report
             </button>
         </div>
     </div>

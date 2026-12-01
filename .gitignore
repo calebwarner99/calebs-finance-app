@@ -45,3 +45,6 @@ Thumbs.db
 
 # Project files
 context-output.txt
+
+# Data
+/data
