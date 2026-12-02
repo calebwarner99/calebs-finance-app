@@ -95,14 +95,14 @@ export class WorkflowService {
         this.dataService.updateActiveReportCompletions(stepId, completed);
     }
 
-    markOptionalStepsComplete(): void {
+    markWorkflowComplete(): void {
         const report = this.dataService.getActiveReportSignal()();
         if (!report) {
             return;
         }
         const completions = { ...report['workflow-completions'] };
         for (const step of this.stepsSignal()) {
-            if (step.allowSkip) {
+            if (step.allowSkip || step.component === 'FinalSummaryComponent') {
                 completions[step.id] = true;
             }
         }

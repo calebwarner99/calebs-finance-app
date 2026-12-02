@@ -78,7 +78,7 @@ export class FinalSummaryComponent {
         const completion = this.workflowService.getCompletionSignal()();
         return this.workflowService
             .getStepsSignal()()
-            .filter((step) => !step.allowSkip)
+            .filter((step) => !step.allowSkip && step.component !== 'FinalSummaryComponent')
             .every((step) => completion[step.id] === true);
     });
 
@@ -92,7 +92,7 @@ export class FinalSummaryComponent {
     protected readonly formatCurrency = formatCurrency;
 
     markComplete(): void {
-        this.workflowService.markOptionalStepsComplete();
+        this.workflowService.markWorkflowComplete();
     }
 
     onGenerateExcelReport(): void {

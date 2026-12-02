@@ -7,6 +7,8 @@ import { Step } from '../../models/workflow.model';
 type SheetJs = typeof import('xlsx');
 
 const USD_FORMAT = '$#,##0.00';
+const LABEL_COLUMN_WIDTH = 32;
+const AMOUNT_COLUMN_WIDTH = 14;
 const NOTES_COLUMN_WIDTH = 120;
 const CHECKLIST_SHEET_NAME = 'Checklist';
 const NOTES_SHEET_NAME = 'Notes';
@@ -22,11 +24,6 @@ interface SheetHeaderPlan {
     targets: HeaderTargets;
 }
 
-interface CheckboxSpec {
-    row: number;
-    checked: boolean;
-}
-
 @Injectable({ providedIn: 'root' })
 export class ExcelReportService {
     generateReportExcel(report: Report, steps: Step[]): void {
@@ -37,9 +34,9 @@ export class ExcelReportService {
 
     private async createAndDownload(report: Report, steps: Step[]): Promise<void> {
         const xlsx = await import('xlsx');
-        const { workbook, sheetPlans, checkboxes } = this.buildWorkbook(xlsx, report, steps);
+        const { workbook, sheetPlans } = this.buildWorkbook(xlsx, report, steps);
         const filename = this.buildFilename(new Date());
-        await this.writeAndDownload(xlsx, workbook, filename, sheetPlans, checkboxes);
+        await this.writeAndDownload(xlsx, workbook, filename, sheetPlans);
     }
 
     private buildWorkbook(
@@ -49,7 +46,6 @@ export class ExcelReportService {
     ): {
         workbook: WorkBook;
         sheetPlans: SheetHeaderPlan[];
-        checkboxes: CheckboxSpec[];
     } {
         const netWorth = this.buildNetWorthSheet(xlsx, report);
         const budget = this.buildBudgetSheet(xlsx, report);
@@ -70,7 +66,6 @@ export class ExcelReportService {
                 { sheetName: CHECKLIST_SHEET_NAME, targets: checklist.targets },
                 { sheetName: NOTES_SHEET_NAME, targets: notes.targets },
             ],
-            checkboxes: checklist.checkboxes,
         };
     }
 
@@ -113,6 +108,7 @@ export class ExcelReportService {
             f: `${assetsSum}-${liabilitiesSum}`,
             z: USD_FORMAT,
         };
+        sheet['!cols'] = [{ wch: LABEL_COLUMN_WIDTH }, { wch: AMOUNT_COLUMN_WIDTH }];
 
         return {
             sheet,
@@ -141,6 +137,7 @@ export class ExcelReportService {
         }
         const sheet = xlsx.utils.aoa_to_sheet(rows);
         this.applyCurrencyFormat(sheet, 2, 1 + buckets.length);
+        sheet['!cols'] = [{ wch: LABEL_COLUMN_WIDTH }, { wch: AMOUNT_COLUMN_WIDTH }];
         return {
             sheet,
             targets: {
@@ -155,23 +152,21 @@ export class ExcelReportService {
         xlsx: SheetJs,
         report: Report,
         steps: Step[],
-    ): { sheet: WorkSheet; targets: HeaderTargets; checkboxes: CheckboxSpec[] } {
+    ): { sheet: WorkSheet; targets: HeaderTargets } {
         const completions = report['workflow-completions'] ?? {};
-        const rows: string[][] = [['Checklist', '']];
-        const checkboxes: CheckboxSpec[] = [];
+        const rows: string[][] = [['Complete', 'Step']];
 
-        for (const [index, step] of steps.entries()) {
-            const row = index + 2;
-            rows.push(['', step.title]);
-            checkboxes.push({
-                row,
-                checked: completions[step.id] === true,
-            });
+        for (const step of steps) {
+            if (step.component !== 'TodoComponent') {
+                continue;
+            }
+            for (const field of step.fields) {
+                rows.push([completions[field.key] === true ? 'Yes' : 'No', field.label]);
+            }
         }
 
         const sheet = xlsx.utils.aoa_to_sheet(rows);
-        sheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
-        sheet['!cols'] = [{ wch: 6 }, { wch: 40 }];
+        sheet['!cols'] = [{ wch: 12 }, { wch: 40 }];
 
         return {
             sheet,
@@ -180,7 +175,6 @@ export class ExcelReportService {
                 boldCurrencyCells: [],
                 wrapCells: [],
             },
-            checkboxes,
         };
     }
 
@@ -239,7 +233,6 @@ export class ExcelReportService {
         workbook: WorkBook,
         filename: string,
         sheetPlans: SheetHeaderPlan[],
-        checkboxes: CheckboxSpec[],
     ): Promise<void> {
         const raw = xlsx.write(workbook, {
             bookType: 'xlsx',
@@ -247,7 +240,8 @@ export class ExcelReportService {
             cellStyles: true,
         }) as ArrayBuffer;
         const zip = await this.loadZip(raw);
-        await this.enhanceWorkbook(zip, sheetPlans, checkboxes);
+        await this.enhanceWorkbook(zip, sheetPlans);
+        this.removeDirectoryEntries(zip);
         const blob = await zip.generateAsync({
             type: 'blob',
             mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -270,7 +264,6 @@ export class ExcelReportService {
     private async enhanceWorkbook(
         zip: JSZip,
         sheetPlans: SheetHeaderPlan[],
-        checkboxes: CheckboxSpec[],
     ): Promise<void> {
         const stylesPath = 'xl/styles.xml';
         const stylesFile = zip.file(stylesPath);
@@ -292,6 +285,7 @@ export class ExcelReportService {
                 continue;
             }
             let xml = await file.async('string');
+            xml = xml.replace(/<ignoredErrors>[\s\S]*?<\/ignoredErrors>/, '');
             for (const cell of plan.targets.boldCells) {
                 xml = this.setCellStyle(xml, cell, styleIds.bold);
             }
@@ -309,11 +303,6 @@ export class ExcelReportService {
                 xml = this.applyColumnWrapStyle(xml, styleIds.wrap);
             }
             zip.file(path, xml);
-        }
-
-        const checklistPath = sheetFiles.get(CHECKLIST_SHEET_NAME);
-        if (checklistPath && checkboxes.length > 0) {
-            await this.addChecklistCheckboxes(zip, checklistPath, checkboxes);
         }
     }
 
@@ -379,14 +368,14 @@ export class ExcelReportService {
     }
 
     private applyColumnWrapStyle(sheetXml: string, styleId: number): string {
-        return sheetXml.replace(/<col\b([^>]*)\/?>/, (full, attrs: string) => {
-            if (/\bmin="1"/.test(attrs) || /\bmin="1"/.test(full)) {
-                if (/\bstyle="\d+"/.test(full)) {
-                    return full.replace(/\bstyle="\d+"/, `style="${styleId}"`);
-                }
-                return `<col${attrs} style="${styleId}"/>`;
+        return sheetXml.replace(/<col\b([^>]*?)\s*\/>/, (full, attrs: string) => {
+            if (!/\bmin="1"/.test(attrs)) {
+                return full;
             }
-            return full;
+            if (/\bstyle="\d+"/.test(attrs)) {
+                return `<col${attrs.replace(/\bstyle="\d+"/, `style="${styleId}"`)}/>`;
+            }
+            return `<col${attrs} style="${styleId}"/>`;
         });
     }
 
@@ -421,80 +410,12 @@ export class ExcelReportService {
         return result;
     }
 
-    private async addChecklistCheckboxes(
-        zip: JSZip,
-        checklistPath: string,
-        checkboxes: CheckboxSpec[],
-    ): Promise<void> {
-        const sheetFile = zip.file(checklistPath);
-        if (!sheetFile) {
-            return;
-        }
-        let sheetXml = await sheetFile.async('string');
-        if (!sheetXml.includes('<legacyDrawing')) {
-            sheetXml = sheetXml.replace('</worksheet>', '<legacyDrawing r:id="rId1"/></worksheet>');
-        }
-        zip.file(checklistPath, sheetXml);
-
-        const relsPath = this.worksheetRelsPath(checklistPath);
-        zip.file(
-            relsPath,
-            `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>
-</Relationships>`,
-        );
-        zip.file('xl/drawings/vmlDrawing1.vml', this.buildCheckboxVml(checkboxes));
-
-        const contentTypesPath = '[Content_Types].xml';
-        const contentTypesFile = zip.file(contentTypesPath);
-        if (contentTypesFile) {
-            let contentTypes = await contentTypesFile.async('string');
-            if (!contentTypes.includes('Extension="vml"')) {
-                contentTypes = contentTypes.replace(
-                    '</Types>',
-                    '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/></Types>',
-                );
+    private removeDirectoryEntries(zip: JSZip): void {
+        for (const path of Object.keys(zip.files)) {
+            if (zip.files[path]?.dir) {
+                delete zip.files[path];
             }
-            zip.file(contentTypesPath, contentTypes);
         }
-    }
-
-    private worksheetRelsPath(sheetPath: string): string {
-        const fileName = sheetPath.split('/').pop() ?? 'sheet3.xml';
-        return `xl/worksheets/_rels/${fileName}.rels`;
-    }
-
-    private buildCheckboxVml(checkboxes: CheckboxSpec[]): string {
-        const shapes = checkboxes
-            .map((item, index) => {
-                const shapeId = 1025 + index;
-                const row0 = item.row - 1;
-                const checked = item.checked ? '1' : '0';
-                return `<v:shape id="_x0000_s${shapeId}" type="#_x0000_t201" style="position:absolute;margin-left:4.5pt;margin-top:4.5pt;width:12pt;height:12pt;z-index:1" filled="t" fillcolor="window [65]" stroked="t" strokecolor="windowText [64]" o:insetmode="auto">
-  <v:fill color2="window [65]"/>
-  <x:ClientData ObjectType="Checkbox">
-   <x:Anchor>0, 3, ${row0}, 3, 0, 15, ${item.row}, 15</x:Anchor>
-   <x:AutoFill>False</x:AutoFill>
-   <x:AutoLine>False</x:AutoLine>
-   <x:Checked>${checked}</x:Checked>
-   <x:NoThreeD/>
-  </x:ClientData>
- </v:shape>`;
-            })
-            .join('\n ');
-
-        return `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
- <o:shapelayout v:ext="edit">
-  <o:idmap v:ext="edit" data="1"/>
- </o:shapelayout>
- <v:shapetype id="_x0000_t201" coordsize="21600,21600" o:spt="201" path="m,l,21600r21600,l21600,xe">
-  <v:stroke joinstyle="miter"/>
-  <v:path shadowok="f" o:extrusionok="f" strokeok="f" fillok="f" o:connecttype="rect"/>
-  <o:lock v:ext="edit" shapetype="t"/>
- </v:shapetype>
- ${shapes}
-</xml>`;
     }
 
     private triggerDownload(blob: Blob, filename: string): void {

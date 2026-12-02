@@ -19,7 +19,13 @@ function sampleReport(): Report {
         buckets: {
             food: { budgetTarget: 400, actualSpent: 123.4, label: 'Food', type: 'number' },
         },
-        'workflow-completions': { assets: true, notes: false },
+        'workflow-completions': {
+            assets: true,
+            notes: false,
+            bankStatements: true,
+            creditCard: false,
+            extraItem: true,
+        },
         notes: 'Line one\nLine two',
     };
 }
@@ -32,6 +38,25 @@ function sampleSteps(): Step[] {
             title: 'Assets',
             allowSkip: false,
             fields: [],
+            next: 'todo',
+        },
+        {
+            id: 'todo',
+            component: 'TodoComponent',
+            title: 'Checklist',
+            allowSkip: true,
+            fields: [
+                { key: 'bankStatements', label: 'Include bank statements', type: 'boolean' },
+                { key: 'creditCard', label: 'Include credit card purchases', type: 'boolean' },
+            ],
+            next: 'todoExtra',
+        },
+        {
+            id: 'todoExtra',
+            component: 'TodoComponent',
+            title: 'Follow-up',
+            allowSkip: true,
+            fields: [{ key: 'extraItem', label: 'Review extra item', type: 'boolean' }],
             next: 'notes',
         },
         {
@@ -74,7 +99,7 @@ async function generateWorkbook(
             expect(capturedBlob).toBeTruthy();
             expect(capturedFilename).toMatch(/^\d{4}-\d{2}-\d{2} Finances\.xlsx$/);
         });
-        return { blob: capturedBlob as Blob, filename: capturedFilename };
+        return { blob: capturedBlob as unknown as Blob, filename: capturedFilename };
     } finally {
         createObjectURL.mockRestore();
         revokeObjectURL.mockRestore();
@@ -83,7 +108,7 @@ async function generateWorkbook(
 }
 
 describe('ExcelReportService', () => {
-    it('builds a four-sheet workbook with currency, formula, notes, and checkboxes', async () => {
+    it('builds a four-sheet workbook with currency, formula, notes, and Yes/No checklist', async () => {
         const { blob } = await generateWorkbook(sampleReport(), sampleSteps());
         const JSZip = (await import('jszip')).default;
         const zip = await JSZip.loadAsync(await blob.arrayBuffer());
@@ -94,33 +119,49 @@ describe('ExcelReportService', () => {
         expect(workbookXml).toContain('name="Checklist"');
         expect(workbookXml).toContain('name="Notes"');
 
-        const shared = (await zip.file('xl/sharedStrings.xml')?.async('string')) ?? '';
-        expect(shared).toContain('Asset Name');
-        expect(shared).toContain('Checking');
-        expect(shared).toContain('Liabilities');
-        expect(shared).toContain('Credit Card');
-        expect(shared).toContain('Net Worth');
-        expect(shared).toContain('Expense');
-        expect(shared).toContain('Food');
-        expect(shared).toContain('Checklist');
-        expect(shared).toContain('Notes');
-        expect(shared).toContain('Line one');
-        expect(shared).toContain('Line two');
+        const netWorthXml = (await zip.file('xl/worksheets/sheet1.xml')?.async('string')) ?? '';
+        const budgetXml = (await zip.file('xl/worksheets/sheet2.xml')?.async('string')) ?? '';
+        const checklistXml = (await zip.file('xl/worksheets/sheet3.xml')?.async('string')) ?? '';
+        const notesXml = (await zip.file('xl/worksheets/sheet4.xml')?.async('string')) ?? '';
 
-        const netWorthSheet = await zip.file('xl/worksheets/sheet1.xml')?.async('string');
-        expect(netWorthSheet).toContain('SUM(B2:B2)-SUM(B5:B5)');
-        expect(netWorthSheet).toContain('1000');
-        expect(netWorthSheet).toContain('251');
+        expect(netWorthXml).toContain('Asset Name');
+        expect(netWorthXml).toContain('Checking');
+        expect(netWorthXml).toContain('Liabilities');
+        expect(netWorthXml).toContain('Credit Card');
+        expect(netWorthXml).toContain('Net Worth');
+        expect(netWorthXml).toMatch(/<col\b[^>]*\bwidth="32"/);
+        expect(netWorthXml).toMatch(/<col\b[^>]*\bwidth="14"/);
+        expect(budgetXml).toContain('Expense');
+        expect(budgetXml).toContain('Food');
+        expect(budgetXml).toMatch(/<col\b[^>]*\bwidth="32"/);
+        expect(budgetXml).toMatch(/<col\b[^>]*\bwidth="14"/);
+        expect(checklistXml).toContain('Complete');
+        expect(checklistXml).toContain('Step');
+        expect(checklistXml).toContain('Yes');
+        expect(checklistXml).toContain('No');
+        expect(checklistXml).toContain('Include bank statements');
+        expect(checklistXml).toContain('Include credit card purchases');
+        expect(checklistXml).toContain('Review extra item');
+        expect(checklistXml).not.toContain('Assets');
+        expect(checklistXml).not.toContain('Follow-up');
+        expect(checklistXml).not.toContain('Notes');
+        expect(notesXml).toContain('Notes');
+        expect(notesXml).toContain('Line one');
+        expect(notesXml).toContain('Line two');
+        expect(notesXml).toMatch(/<col\b[^>]*\bstyle="\d+"\s*\/>/);
+        expect(notesXml).not.toMatch(/\/\s+style="/);
 
-        const budgetSheet = await zip.file('xl/worksheets/sheet2.xml')?.async('string');
-        expect(budgetSheet).toContain('123');
+        expect(netWorthXml).toContain('SUM(B2:B2)-SUM(B5:B5)');
+        expect(netWorthXml).toContain('1000');
+        expect(netWorthXml).toContain('251');
+        expect(budgetXml).toContain('123');
 
         const styles = await zip.file('xl/styles.xml')?.async('string');
         expect(styles).toContain('$#,##0.00');
 
-        const vml = await zip.file('xl/drawings/vmlDrawing1.vml')?.async('string');
-        expect(vml).toContain('ObjectType="Checkbox"');
-        expect(vml).toContain('<x:Checked>1</x:Checked>');
-        expect(vml).toContain('<x:Checked>0</x:Checked>');
+        expect(checklistXml).not.toContain('legacyDrawing');
+        expect(zip.file('xl/drawings/vmlDrawing1.vml')).toBeNull();
+        expect(netWorthXml).not.toContain('ignoredErrors');
+        expect(Object.values(zip.files).some((entry) => entry.dir)).toBe(false);
     });
 });
